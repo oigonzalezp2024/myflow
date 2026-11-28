@@ -1,6 +1,8 @@
 import { initRagNodeModule } from './rag_node.js';
 import { initMasterReplicaModule } from './master_replica_node.js';
 import { initApiGeneratorModule } from './api_generator_node.js';
+import { initSendDataModule } from './send_data_node.js';
+import { initClientGeneratorModule } from './client_generator_node.js';
 
 document.addEventListener('DOMContentLoaded', () => {
     const workflowCanvas = document.getElementById('workflowCanvas');
@@ -24,22 +26,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const dbNameInput = document.getElementById('dbName');
     const dbTableNameInput = document.getElementById('dbTableName');
 
-    // --- Client Generator Modal Elements ---
-    const clientGeneratorModal = document.getElementById('clientGeneratorModal');
-    const clientModalNodeIdInput = document.getElementById('clientModalNodeId');
-    const closeClientModalBtn = document.getElementById('closeClientModalBtn');
-    const generateClientBtn = document.getElementById('generateClientBtn');
-    const copyClientCodeBtn = document.getElementById('copyClientCodeBtn');
-    const saveClientFileBtn = document.getElementById('saveClientFileBtn');
-    const clientEndpointUrlInput = document.getElementById('clientEndpointUrl');
-    const clientTokenInput = document.getElementById('clientToken');
-    const clientPrimaryKeyInput = document.getElementById('clientPrimaryKey');
-    const clientLanguageSelect = document.getElementById('clientLanguage');
-    const clientFilePathInput = document.getElementById('clientFilePath');
-    const clientFileNameInput = document.getElementById('clientFileName');
-    const generatedClientCodeArea = document.getElementById('generatedClientCode');
-    const clientResultContainer = document.getElementById('clientResultContainer');
-
     // --- Case Uses Modal Elements ---
     const caseUsesModal = document.getElementById('caseUsesModal') || document.getElementById('caseUsesClientGeneratorModal');
     const caseUsesModalNodeIdInput = document.getElementById('caseUsesModalNodeId') || document.getElementById('caseUsesClientModalNodeId');
@@ -57,19 +43,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const tServiceDBTable = document.getElementById('tServiceDBTable');
     const tsTablePrimaryKey = document.getElementById('tsTablePrimaryKey');
     const tsClientFilePath = document.getElementById('tsClientFilePath');
-
-    // --- Send Data Modal Elements ---
-    const sendDataModal = document.getElementById('sendDataModal');
-    const sendDataModalNodeIdInput = document.getElementById('sendDataModalNodeId');
-    const closeSendDataModalBtn = document.getElementById('closeSendDataModalBtn');
-    const saveSendDataBtn = document.getElementById('saveSendDataBtn');
-    const executePostBtn = document.getElementById('executePostBtn');
-    const sendDataEndpointUrlInput = document.getElementById('sendDataEndpointUrl');
-    const sendDataDbNameInput = document.getElementById('sendDataDbName');
-    const sendDataTableNameInput = document.getElementById('sendDataTableName');
-    const fetchTableStructureBtn = document.getElementById('fetchTableStructureBtn');
-    const formStructureContainer = document.getElementById('formStructureContainer');
-    const dynamicFormFieldsList = document.getElementById('dynamicFormFieldsList');
 
     let activeNode = null;
     let offsetX, offsetY;
@@ -124,6 +97,21 @@ document.addEventListener('DOMContentLoaded', () => {
         getNodesData: () => nodesData,
         saveWorkflowToLocalStorage,
         renderWorkflow,
+        hideAllContextMenus
+    });
+
+    // Inicializar el módulo de Envío POST separado
+    const sendDataModule = initSendDataModule({
+        getNodesData: () => nodesData,
+        saveWorkflowToLocalStorage,
+        renderWorkflow,
+        hideAllContextMenus
+    });
+
+    // Inicializar el módulo Generador de Cliente API separado
+    const clientGeneratorModule = initClientGeneratorModule({
+        getNodesData: () => nodesData,
+        saveWorkflowToLocalStorage,
         hideAllContextMenus
     });
 
@@ -188,13 +176,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (nodeConfig.type === 'crud-api' || (nodeConfig.icon && nodeConfig.icon.includes('fa-laptop-code'))) {
                     apiGeneratorModule.showModal(nodeConfig.id);
                 } else if (nodeConfig.type === 'crud-client' || (nodeConfig.icon && nodeConfig.icon.includes('fa-plug'))) {
-                    showClientGeneratorModal(nodeConfig.id);
+                    clientGeneratorModule.showModal(nodeConfig.id);
                 } else if (nodeConfig.type === 'database' || (nodeConfig.icon && nodeConfig.icon.includes('fas fa-database'))) {
                     showDatabaseConfigModal(nodeConfig.id);
                 } else if (nodeConfig.type === 'case-uses' || (nodeConfig.icon && (nodeConfig.icon.includes('fa-project-diagram') || nodeConfig.icon.includes('fa-rss')))) {
                     showCaseUsesModal(nodeConfig.id);
                 } else if (nodeConfig.type === 'send-data' || (nodeConfig.icon && nodeConfig.icon.includes('fa-paper-plane'))) {
-                    showSendDataModal(nodeConfig.id);
+                    sendDataModule.showModal(nodeConfig.id);
                 } else if (nodeConfig.type === 'rag-server' || (nodeConfig.icon && nodeConfig.icon.includes('fa-brain'))) {
                     ragModule.showRagServerModal(nodeConfig.id);
                 } else if (nodeConfig.type === 'mysql-master' || nodeConfig.type === 'mysql-replica' || (nodeConfig.icon && (nodeConfig.icon.includes('fa-hdd') || nodeConfig.icon.includes('fa-server')))) {
@@ -700,9 +688,9 @@ document.addEventListener('DOMContentLoaded', () => {
         hideIconSelectionMenu();
         hideDatabaseConfigModal();
         apiGeneratorModule.hideModal();
-        hideClientGeneratorModal();
+        clientGeneratorModule.hideModal();
         hideCaseUsesModal();
-        hideSendDataModal();
+        sendDataModule.hideModal();
         ragModule.hideRagServerModal();
         masterReplicaModule.hideModal();
     }
@@ -790,108 +778,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    function showClientGeneratorModal(nodeId) {
-        hideAllContextMenus();
-        const node = nodesData.find(n => n.id === nodeId);
-        if (!node || !clientGeneratorModal) return;
-        clientModalNodeIdInput.value = nodeId;
-        const config = node.clientConfig || {};
-        if (clientEndpointUrlInput) clientEndpointUrlInput.value = config.endpointUrl || 'http://localhost/api/UsuariosApi.php';
-        if (clientTokenInput) clientTokenInput.value = config.token || '';
-        if (clientPrimaryKeyInput) clientPrimaryKeyInput.value = config.primaryKey || 'id';
-        if (clientLanguageSelect) clientLanguageSelect.value = config.language || 'js';
-        if (clientResultContainer) clientResultContainer.style.display = node.generatedClientCode ? 'block' : 'none';
-        if (generatedClientCodeArea) generatedClientCodeArea.value = node.generatedClientCode || '';
-        clientGeneratorModal.classList.add('show');
-    }
-
-    function hideClientGeneratorModal() {
-        if (clientGeneratorModal) clientGeneratorModal.classList.remove('show');
-    }
-
-    if (closeClientModalBtn) closeClientModalBtn.addEventListener('click', hideClientGeneratorModal);
-
-    if (generateClientBtn) {
-        generateClientBtn.addEventListener('click', async () => {
-            const nodeId = clientModalNodeIdInput.value;
-            const payload = {
-                action: 'generate_client',
-                endpointUrl: clientEndpointUrlInput.value.trim(),
-                token: clientTokenInput.value.trim(),
-                primaryKey: clientPrimaryKeyInput.value.trim(),
-                clientLanguage: clientLanguageSelect.value
-            };
-
-            try {
-                const response = await fetch('./controllers/generate_crud_api.php', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
-                const result = await response.json();
-                if (response.ok && result.success) {
-                    if (generatedClientCodeArea) generatedClientCodeArea.value = result.generatedCode;
-                    if (clientResultContainer) clientResultContainer.style.display = 'block';
-                    if (clientFilePathInput && !clientFilePathInput.value) clientFilePathInput.value = 'clients';
-                    if (clientFileNameInput && result.defaultFileName) clientFileNameInput.value = result.defaultFileName;
-
-                    const nodeIndex = nodesData.findIndex(n => n.id === nodeId);
-                    if (nodeIndex !== -1) {
-                        nodesData[nodeIndex].clientConfig = payload;
-                        nodesData[nodeIndex].generatedClientCode = result.generatedCode;
-                        saveWorkflowToLocalStorage();
-                    }
-                } else {
-                    alert(`Error: ${result.message}`);
-                }
-            } catch (err) {
-                console.error('Error al generar cliente API:', err);
-                alert('Error de conexión con el backend.');
-            }
-        });
-    }
-
-    if (copyClientCodeBtn) {
-        copyClientCodeBtn.addEventListener('click', () => {
-            if (generatedClientCodeArea) {
-                generatedClientCodeArea.select();
-                navigator.clipboard.writeText(generatedClientCodeArea.value);
-                alert('Código de cliente copiado al portapapeles.');
-            }
-        });
-    }
-
-    if (saveClientFileBtn) {
-        saveClientFileBtn.addEventListener('click', async () => {
-            const code = generatedClientCodeArea ? generatedClientCodeArea.value : '';
-            const filePath = clientFilePathInput ? clientFilePathInput.value.trim() : '';
-            const fileName = clientFileNameInput ? clientFileNameInput.value.trim() : '';
-
-            if (!code || !fileName) {
-                alert('Faltan el código o el nombre del archivo.');
-                return;
-            }
-
-            const payload = { action: 'save', code: code, filePath: filePath, fileName: fileName };
-            try {
-                const response = await fetch('./controllers/generate_crud_api.php', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
-                const result = await response.json();
-                if (response.ok && result.success) {
-                    alert(`¡Éxito! ${result.message}`);
-                } else {
-                    alert(`Error al guardar: ${result.message}`);
-                }
-            } catch (err) {
-                console.error('Error al guardar archivo en disco:', err);
-                alert('Error de red al intentar guardar.');
-            }
-        });
-    }
-
     function showCaseUsesModal(nodeId) {
         hideAllContextMenus();
         const node = nodesData.find(n => n.id === nodeId);
@@ -952,186 +838,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 alert('Caso de uso guardado correctamente.');
             }
             hideCaseUsesModal();
-        });
-    }
-
-    function showSendDataModal(nodeId) {
-        hideAllContextMenus();
-        const node = nodesData.find(n => n.id === nodeId);
-        if (!node || !sendDataModal) return;
-        if (sendDataModalNodeIdInput) sendDataModalNodeIdInput.value = nodeId;
-        const config = node.sendDataConfig || {};
-        if (sendDataEndpointUrlInput) sendDataEndpointUrlInput.value = config.endpointUrl || '';
-        if (sendDataDbNameInput) sendDataDbNameInput.value = config.dbName || '';
-        if (sendDataTableNameInput) sendDataTableNameInput.value = config.tableName || '';
-        if (config.formFields && config.formFields.length > 0) {
-            renderDynamicFormFields(config.formFields);
-            if (formStructureContainer) formStructureContainer.style.display = 'block';
-        } else {
-            if (formStructureContainer) formStructureContainer.style.display = 'none';
-            if (dynamicFormFieldsList) dynamicFormFieldsList.innerHTML = '';
-        }
-        sendDataModal.classList.add('show');
-    }
-
-    function hideSendDataModal() {
-        if (sendDataModal) sendDataModal.classList.remove('show');
-    }
-
-    if (closeSendDataModalBtn) {
-        closeSendDataModalBtn.addEventListener('click', hideSendDataModal);
-    }
-
-    async function renderDynamicFormFields(fields) {
-        if (!dynamicFormFieldsList) return;
-        dynamicFormFieldsList.innerHTML = '';
-        const dbName = sendDataDbNameInput ? sendDataDbNameInput.value.trim() : '';
-
-        for (const field of fields) {
-            if (field.Extra && field.Extra.includes('auto_increment')) continue;
-            const row = document.createElement('div');
-            row.classList.add('dynamic-field-row');
-            row.style.cssText = "display: flex; gap: 10px; margin-bottom: 8px; align-items: center;";
-
-            const isForeignKey = field.Field.includes("id_") || field.Field.includes("_id");
-            if (isForeignKey) {
-                row.innerHTML = `
-                    <label style="color: #fff; flex: 1; font-size: 13px;">${field.Field} <small style="color: #aaa;">(Buscando relación...)</small></label>
-                    <select class="field-value" data-field-name="${field.Field}" style="flex: 2; padding: 6px; background: #3a3a3a; border: 1px solid #555; color: #fff; border-radius: 4px;">
-                        <option value="">Cargando opciones...</option>
-                    </select>
-                `;
-                dynamicFormFieldsList.appendChild(row);
-                const selectElement = row.querySelector('select');
-
-                try {
-                    const response = await fetch('./controllers/get_foreign_options.php', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ dbName: dbName, field: field.Field })
-                    });
-                    const result = await response.json();
-                    if (result.success && Array.isArray(result.data)) {
-                        selectElement.innerHTML = '<option value="">-- Seleccione una opción --</option>';
-                        result.data.forEach(item => {
-                            const keys = Object.keys(item);
-                            const idVal = item[field.Field] || item[keys[0]] || Object.values(item)[0];
-                            const firstThreeCols = keys.slice(0, 3).map(col => item[col]);
-                            const labelVal = firstThreeCols.join(' - ');
-                            const option = document.createElement('option');
-                            option.value = idVal;
-                            option.textContent = labelVal;
-                            if (String(field.value) === String(idVal)) {
-                                option.selected = true;
-                            }
-                            selectElement.appendChild(option);
-                        });
-                    } else {
-                        selectElement.innerHTML = `<option value="">Sin registros encontrados</option>`;
-                    }
-                } catch (err) {
-                    console.error(`Error resolviendo FK para ${field.Field}:`, err);
-                    selectElement.innerHTML = `<option value="">Error de conexión con el servidor</option>`;
-                }
-            } else {
-                row.innerHTML = `
-                    <label style="color: #fff; flex: 1; font-size: 13px;">${field.Field} <small style="color: #aaa;">(${field.Type})</small></label>
-                    <input type="text" class="field-value" placeholder="Valor para ${field.Field}" data-field-name="${field.Field}" value="${field.value || ''}" style="flex: 2; padding: 6px; background: #3a3a3a; border: 1px solid #555; color: #fff; border-radius: 4px;">
-                `;
-                dynamicFormFieldsList.appendChild(row);
-            }
-        }
-    }
-
-    if (fetchTableStructureBtn) {
-        fetchTableStructureBtn.addEventListener('click', async () => {
-            const dbName = sendDataDbNameInput ? sendDataDbNameInput.value.trim() : '';
-            const tableName = sendDataTableNameInput ? sendDataTableNameInput.value.trim() : '';
-            if (!dbName || !tableName) {
-                alert('Por favor especifica el nombre de la base de datos y la tabla.');
-                return;
-            }
-
-            try {
-                const response = await fetch('./controllers/get_table_schema.php', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ dbName, tableName, host: 'localhost', port: '3306', username: 'root', password: '' })
-                });
-                const result = await response.json();
-                if (response.ok && result.success) {
-                    renderDynamicFormFields(result.fields);
-                    if (formStructureContainer) formStructureContainer.style.display = 'block';
-                    alert('¡Estructura leída con éxito! Formulario generado.');
-                } else {
-                    alert(`Error al leer tabla: ${result.message}`);
-                }
-            } catch (err) {
-                console.error('Error de conexión:', err);
-                alert('No se pudo conectar con el servidor para leer la estructura de la tabla.');
-            }
-        });
-    }
-
-    if (executePostBtn) {
-        executePostBtn.addEventListener('click', async () => {
-            const endpointUrl = sendDataEndpointUrlInput ? sendDataEndpointUrlInput.value.trim() : '';
-            if (!endpointUrl) {
-                alert('Por favor especifica la URL del Endpoint de destino.');
-                return;
-            }
-            const payload = {};
-            if (dynamicFormFieldsList) {
-                dynamicFormFieldsList.querySelectorAll('.field-value').forEach(input => {
-                    payload[input.dataset.fieldName] = input.value.trim();
-                });
-            }
-
-            try {
-                const response = await fetch(endpointUrl, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
-                const result = await response.json().catch(() => ({}));
-                if (response.ok) {
-                    alert('¡Petición POST ejecutada con éxito! Respuesta: ' + JSON.stringify(result));
-                } else {
-                    alert('Error en el servidor de destino: ' + (result.message || response.statusText));
-                }
-            } catch (err) {
-                console.error('Error al realizar el envío POST:', err);
-                alert('Error de red al intentar conectar con el endpoint.');
-            }
-        });
-    }
-
-    if (saveSendDataBtn) {
-        saveSendDataBtn.addEventListener('click', () => {
-            const nodeId = sendDataModalNodeIdInput ? sendDataModalNodeIdInput.value : null;
-            const nodeIndex = nodesData.findIndex(n => n.id === nodeId);
-            const formFields = [];
-            if (dynamicFormFieldsList) {
-                dynamicFormFieldsList.querySelectorAll('.field-value').forEach(input => {
-                    formFields.push({ Field: input.dataset.fieldName, Type: 'VARCHAR', value: input.value.trim() });
-                });
-            }
-
-            const sendDataConfig = {
-                endpointUrl: sendDataEndpointUrlInput ? sendDataEndpointUrlInput.value.trim() : '',
-                dbName: sendDataDbNameInput ? sendDataDbNameInput.value.trim() : '',
-                tableName: sendDataTableNameInput ? sendDataTableNameInput.value.trim() : '',
-                formFields: formFields
-            };
-
-            if (nodeIndex !== -1) {
-                nodesData[nodeIndex].sendDataConfig = sendDataConfig;
-                nodesData[nodeIndex].subtitle = sendDataConfig.tableName ? `Tabla: ${sendDataConfig.tableName}` : 'Formulario POST';
-                renderWorkflow();
-                saveWorkflowToLocalStorage();
-                alert('Configuración y formulario guardados correctamente.');
-            }
-            hideSendDataModal();
         });
     }
 
