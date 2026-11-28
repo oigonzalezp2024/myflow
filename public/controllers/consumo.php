@@ -16,7 +16,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
  * 1. SEGURIDAD: TOKEN DE ACCESO AL INTERMEDIARIO
  * ==========================================
  */
-$expectedIntermediaryToken = 'TU_TOKEN_INTERMEDIARIO_SECRETO'; 
+$expectedIntermediaryToken = 'TU_TOKEN_INTERMEDIARIO_SECRETO';
 
 $headers = getallheaders();
 $authHeader = $headers['Authorization'] ?? $headers['authorization'] ?? '';
@@ -44,24 +44,37 @@ $input = file_get_contents('php://input');
 $data = json_decode($input, true);
 $action = $data['action'] ?? 'generate_consumer';
 
-$api_path = $data['api_path'] ?? 'clients/ApiClient.php';
+$rawClientPath = trim((string)($data['clientRequirePath'] ?? $data['api_path'] ?? 'clients/ApiClient.php'));
+$rawClientPath = preg_replace('#^(\.\./)+#', '', ltrim($rawClientPath, '/\\'));
+if (!str_starts_with($rawClientPath, 'clients/') && !str_contains($rawClientPath, '/')) {
+    $rawClientPath = 'clients/' . $rawClientPath;
+}
+
+$inferredClass = preg_replace('/[^a-zA-Z0-9_]/', '', pathinfo($rawClientPath, PATHINFO_FILENAME));
+$clientClassName = preg_replace('/[^a-zA-Z0-9_]/', '', (string)($data['clientClassName'] ?? ''));
+if ($clientClassName === '') {
+    $clientClassName = $inferredClass !== '' ? $inferredClass : 'ApiClient';
+}
+
+$requireStatement = "require_once __DIR__ . '/../{$rawClientPath}';";
+
 // Configuración de conexión a la base de datos
 $host     = $data['host'] ?? '127.0.0.1';
 $db       = $data['db'] ?? 'myflow';
 $user     = $data['user'] ?? 'root';
 $pass     = $data['pass'] ?? '';
-$port     = $data['port'] ?? '';
+$port     = $data['port'] ?? '3306';
 $charset  = $data['charset'] ?? 'utf8mb4';
 
 if ($action === 'generate_consumer') {
     $endpointUrl = $data['endpointUrl'] ?? 'http://localhost/api/MiApi.php';
-    
+
     // Token que usará el script generado para comunicarse con el servicio final
     $targetServiceToken = $data['targetServiceToken'] ?? 'aqui_tu_token_para_el_servicio_final';
-    
-    $targetMethod = $data['targetMethod'] ?? 'getAll'; 
-    $tableName = $data['tableName'] ?? 'users'; 
-    
+
+    $targetMethod = $data['targetMethod'] ?? 'getAll';
+    $tableName = preg_replace('/[^a-zA-Z0-9_]/', '', (string)($data['tableName'] ?? 'users'));
+
     $defaultFileName = 'consume_' . $tableName . '.php';
     $outputPath = $data['outputPath'] ?? __DIR__ . '/' . $defaultFileName;
 
@@ -77,7 +90,7 @@ if ($action === 'generate_consumer') {
         ]);
 
         // Obtener la estructura de columnas de la tabla de forma dinámica
-        $stmtCols = $pdo->prepare("SHOW COLUMNS FROM `$tableName`");
+        $stmtCols = $pdo->prepare("SHOW COLUMNS FROM `{$tableName}`");
         $stmtCols->execute();
         $columns = $stmtCols->fetchAll();
 
@@ -88,10 +101,9 @@ if ($action === 'generate_consumer') {
             if ($isPrimaryKey) {
                 $primaryKey = $fieldName;
             }
-            
+
             $tableColumns[] = $fieldName;
         }
-
     } catch (\PDOException $e) {
         http_response_code(500);
         echo json_encode([
@@ -101,22 +113,29 @@ if ($action === 'generate_consumer') {
         exit();
     }
 
-    // Construir un código de consumo robusto y listo para producción
-    $consumerCode = "<?php\n";
-    $consumerCode .= "declare(strict_types=1);\n\n";
-    $consumerCode .= "header('Content-Type: application/json; charset=utf-8');\n\n";
-    $consumerCode .= "require_once __DIR__ . '/../{$api_path}';\n\n";
-    $consumerCode .= "// 1. Configuración de conexión y credenciales\n";
-    $consumerCode .= "\$baseUrl = '{$endpointUrl}';\n";
-    $consumerCode .= "\$token = '{$targetServiceToken}';\n";
-    $consumerCode .= "\$primaryKey = '{$primaryKey}';\n\n";
-    $consumerCode .= "\$api = new ApiClient(\$baseUrl, \$token, \$primaryKey);\n\n";
+    $escapedEndpoint = addslashes((string)$endpointUrl);
+    $escapedToken = addslashes((string)$targetServiceToken);
+    $escapedPrimaryKey = addslashes((string)$primaryKey);
+
+    $buildHeaderAndClient = static function () use ($requireStatement, $escapedEndpoint, $escapedToken, $escapedPrimaryKey, $clientClassName): string {
+        $code  = "<?php\n";
+        $code .= "declare(strict_types=1);\n\n";
+        $code .= "header('Content-Type: application/json; charset=utf-8');\n\n";
+        $code .= "{$requireStatement}\n\n";
+        $code .= "// 1. Configuración de conexión y credenciales\n";
+        $code .= "\$baseUrl = '{$escapedEndpoint}';\n";
+        $code .= "\$token = '{$escapedToken}';\n";
+        $code .= "\$primaryKey = '{$escapedPrimaryKey}';\n\n";
+        $code .= "\$api = new {$clientClassName}(\$baseUrl, \$token, \$primaryKey);\n\n";
+        return $code;
+    };
+
+    $consumerCode = $buildHeaderAndClient();
     $consumerCode .= "// 2. Capturar datos entrantes (Soporta JSON o FormData / x-www-form-urlencoded)\n";
     $consumerCode .= "\$inputData = json_decode(file_get_contents('php://input'), true);\n";
     $consumerCode .= "\$requestData = !empty(\$inputData) ? \$inputData : \$_POST;\n\n";
 
-    // Si el método no es delete, filtramos las columnas del payload
-    if ($targetMethod !== 'delete') {
+    if ($targetMethod !== 'delete' && $targetMethod !== 'getAll' && $targetMethod !== 'getById') {
         $consumerCode .= "if (empty(\$requestData)) {\n";
         $consumerCode .= "    http_response_code(400);\n";
         $consumerCode .= "    echo json_encode(['success' => false, 'message' => 'No se recibieron datos en la solicitud.']);\n";
@@ -132,8 +151,7 @@ if ($action === 'generate_consumer') {
         $consumerCode .= "    }\n";
         $consumerCode .= "}\n\n";
     }
-    
-    // Inyectar la lógica según el método objetivo
+
     if ($targetMethod === 'create') {
         $consumerCode .= "// 4. Ejecución de creación hacia el API final\n";
         $consumerCode .= "try {\n";
@@ -158,7 +176,7 @@ if ($action === 'generate_consumer') {
         $consumerCode .= "} catch (\\Exception \$e) {\n";
         $consumerCode .= "    http_response_code(500);\n";
         $consumerCode .= "    echo json_encode(['success' => false, 'message' => \$e->getMessage()]);\n";
-        $consumerCode .= "}\n";
+        $consumerCode .= "}\n\n";
     } elseif ($targetMethod === 'delete') {
         $consumerCode .= "\$id = \$requestData[\$primaryKey] ?? \$_GET[\$primaryKey] ?? null;\n";
         $consumerCode .= "if (!\$id) {\n";
@@ -173,29 +191,13 @@ if ($action === 'generate_consumer') {
         $consumerCode .= "} catch (\\Exception \$e) {\n";
         $consumerCode .= "    http_response_code(500);\n";
         $consumerCode .= "    echo json_encode(['success' => false, 'message' => \$e->getMessage()]);\n";
-        $consumerCode .= "}\n";
+        $consumerCode .= "}\n\n";
     } elseif ($targetMethod === 'getAll') {
-        $consumerCode = "<?php\n";
-        $consumerCode .= "declare(strict_types=1);\n\n";
-        $consumerCode .= "header('Content-Type: application/json; charset=utf-8');\n\n";
-        $consumerCode .= "require_once __DIR__ . '/../{$api_path}';\n\n";
-        $consumerCode .= "// 1. Configuración de conexión y credenciales\n";
-        $consumerCode .= "\$baseUrl = '{$endpointUrl}';\n";
-        $consumerCode .= "\$token = '{$targetServiceToken}';\n";
-        $consumerCode .= "\$primaryKey = '{$primaryKey}';\n\n";
-        $consumerCode .= "\$api = new ApiClient(\$baseUrl, \$token, \$primaryKey);\n\n";
+        $consumerCode  = $buildHeaderAndClient();
         $consumerCode .= "\$response = \$api->getAll();\n";
         $consumerCode .= "echo json_encode(['success' => true, 'data' => \$response]);\n\n";
     } elseif ($targetMethod === 'getById') {
-        $consumerCode = "<?php\n";
-        $consumerCode .= "declare(strict_types=1);\n\n";
-        $consumerCode .= "header('Content-Type: application/json; charset=utf-8');\n\n";
-        $consumerCode .= "require_once __DIR__ . '/../{$api_path}';\n\n";
-        $consumerCode .= "// 1. Configuración de conexión y credenciales\n";
-        $consumerCode .= "\$baseUrl = '{$endpointUrl}';\n";
-        $consumerCode .= "\$token = '{$targetServiceToken}';\n";
-        $consumerCode .= "\$primaryKey = '{$primaryKey}';\n\n";
-        $consumerCode .= "\$api = new ApiClient(\$baseUrl, \$token, \$primaryKey);\n\n";
+        $consumerCode  = $buildHeaderAndClient();
         $consumerCode .= "// 2. Capturar datos entrantes (Soporta JSON o FormData / x-www-form-urlencoded)\n";
         $consumerCode .= "\$inputData = json_decode(file_get_contents('php://input'), true);\n";
         $consumerCode .= "\$requestData = !empty(\$inputData) ? \$inputData : \$_GET;\n\n";
@@ -212,18 +214,27 @@ if ($action === 'generate_consumer') {
         $consumerCode .= "        \$payload[\$col] = \$requestData[\$col];\n";
         $consumerCode .= "    }\n";
         $consumerCode .= "}\n\n";
-        $consumerCode .= "\$response = \$api->getById(\$payload[\$primaryKey]);\n";
-        $consumerCode .= "echo json_encode(['success' => true, 'data' => \$response]);\n";
+        $consumerCode .= "\$response = \$api->getById(\$payload[\$primaryKey] ?? null);\n";
+        $consumerCode .= "echo json_encode(['success' => true, 'data' => \$response]);\n\n";
     } else {
-        // Fallback por defecto si es consulta general
         $consumerCode .= "\$response = \$api->getAll();\n";
-        $consumerCode .= "echo json_encode(['success' => true, 'data' => \$response]);\n";
+        $consumerCode .= "echo json_encode(['success' => true, 'data' => \$response]);\n\n";
     }
 
     $consumerCode .= "exit;\n";
 
     if (is_dir($outputPath)) {
         $outputPath = rtrim($outputPath, '/\\') . '/' . $defaultFileName;
+    }
+
+    $targetDir = dirname($outputPath);
+    if (!is_dir($targetDir) && !mkdir($targetDir, 0755, true)) {
+        http_response_code(500);
+        echo json_encode([
+            'success' => false,
+            'message' => 'No se pudo crear el directorio destino: ' . $targetDir
+        ]);
+        exit();
     }
 
     $fileSaved = file_put_contents($outputPath, $consumerCode);
@@ -241,6 +252,7 @@ if ($action === 'generate_consumer') {
         'success' => true,
         'message' => 'Servicio intermediario ejecutado con éxito. Archivo de consumo generado.',
         'savedPath' => $outputPath,
+        'clientClassName' => $clientClassName,
         'detectedPrimaryKey' => $primaryKey,
         'detectedColumns' => $tableColumns,
         'generatedCode' => $consumerCode

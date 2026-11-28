@@ -112,7 +112,8 @@ export function initApiGeneratorModule({
                 if (nodeIndex !== -1) {
                     nodesData[nodeIndex].apiConfig = {
                         ...payload,
-                        fileName: fileNameInput ? fileNameInput.value.trim() : ''
+                        fileName: fileNameInput ? fileNameInput.value.trim() : '',
+                        primaryKey: result.primaryKey || nodesData[nodeIndex].apiConfig?.primaryKey || 'id'
                     };
                     nodesData[nodeIndex].generatedCode = result.generatedCode || '';
                     if (typeof saveWorkflowToLocalStorage === 'function') saveWorkflowToLocalStorage();
