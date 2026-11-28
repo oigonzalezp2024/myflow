@@ -1,5 +1,10 @@
 import { initRagNodeModule } from './rag_node.js';
 import { initMasterReplicaModule } from './master_replica_node.js';
+import { initApiGeneratorModule } from './api_generator_node.js';
+import { initSendDataModule } from './send_data_node.js';
+import { initClientGeneratorModule } from './client_generator_node.js';
+import { initDatabaseNodeModule } from './database_node.js';
+import { initCaseUsesModule } from './case_uses_node.js';
 
 document.addEventListener('DOMContentLoaded', () => {
     const workflowCanvas = document.getElementById('workflowCanvas');
@@ -8,85 +13,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const downloadWorkflowBtn = document.getElementById('downloadWorkflowBtn');
     const uploadWorkflowInput = document.getElementById('uploadWorkflowInput');
     const uploadWorkflowBtn = document.getElementById('uploadWorkflowBtn');
-
-    // --- Database Config Modal Elements ---
-    const databaseConfigModal = document.getElementById('databaseConfigModal');
-    const modalNodeIdInput = document.getElementById('modalNodeId');
-    const closeDbModalBtn = databaseConfigModal ? databaseConfigModal.querySelector('.close-modal-btn') : null;
-    const saveDbConfigBtn = document.getElementById('saveDbConfigBtn');
-    const addFieldBtn = document.getElementById('addFieldBtn');
-    const dbFieldsContainer = document.getElementById('dbFieldsContainer');
-    const dbHostInput = document.getElementById('dbHost');
-    const dbPortInput = document.getElementById('dbPort');
-    const dbUsernameInput = document.getElementById('dbUsername');
-    const dbPasswordInput = document.getElementById('dbPassword');
-    const dbNameInput = document.getElementById('dbName');
-    const dbTableNameInput = document.getElementById('dbTableName');
-
-    // --- API Generator Modal Elements ---
-    const apiGeneratorModal = document.getElementById('apiGeneratorModal');
-    const apiModalNodeIdInput = document.getElementById('apiModalNodeId');
-    const closeApiModalBtn = document.getElementById('closeApiModalBtn');
-    const generateCrudBtn = document.getElementById('generateCrudBtn');
-    const copyPhpCodeBtn = document.getElementById('copyPhpCodeBtn');
-    const saveFileToDiskBtn = document.getElementById('saveFileToDiskBtn');
-    const apiHostInput = document.getElementById('apiHost');
-    const apiPortInput = document.getElementById('apiPort');
-    const apiUsernameInput = document.getElementById('apiUsername');
-    const apiPasswordInput = document.getElementById('apiPassword');
-    const apiDbNameInput = document.getElementById('apiDbName');
-    const apiTableNameInput = document.getElementById('apiTableName');
-    const apiFilePathInput = document.getElementById('apiFilePath');
-    const apiFileNameInput = document.getElementById('apiFileName');
-    const generatedPhpCodeArea = document.getElementById('generatedPhpCode');
-    const apiResultContainer = document.getElementById('apiResultContainer');
-
-    // --- Client Generator Modal Elements ---
-    const clientGeneratorModal = document.getElementById('clientGeneratorModal');
-    const clientModalNodeIdInput = document.getElementById('clientModalNodeId');
-    const closeClientModalBtn = document.getElementById('closeClientModalBtn');
-    const generateClientBtn = document.getElementById('generateClientBtn');
-    const copyClientCodeBtn = document.getElementById('copyClientCodeBtn');
-    const saveClientFileBtn = document.getElementById('saveClientFileBtn');
-    const clientEndpointUrlInput = document.getElementById('clientEndpointUrl');
-    const clientTokenInput = document.getElementById('clientToken');
-    const clientPrimaryKeyInput = document.getElementById('clientPrimaryKey');
-    const clientLanguageSelect = document.getElementById('clientLanguage');
-    const clientFilePathInput = document.getElementById('clientFilePath');
-    const clientFileNameInput = document.getElementById('clientFileName');
-    const generatedClientCodeArea = document.getElementById('generatedClientCode');
-    const clientResultContainer = document.getElementById('clientResultContainer');
-
-    // --- Case Uses Modal Elements ---
-    const caseUsesModal = document.getElementById('caseUsesModal') || document.getElementById('caseUsesClientGeneratorModal');
-    const caseUsesModalNodeIdInput = document.getElementById('caseUsesModalNodeId') || document.getElementById('caseUsesClientModalNodeId');
-    const closeCaseUsesModalBtn = document.getElementById('closeCaseUsesModalBtn') || document.getElementById('caseUsesCloseClientModalBtn');
-    const saveCaseUsesBtn = document.getElementById('saveCaseUsesBtn') || document.getElementById('caseUsesSaveClientFileBtn');
-    const caseTitleInput = document.getElementById('caseTitle');
-    const caseDescriptionInput = document.getElementById('caseDescription');
-    const caseStatusSelect = document.getElementById('caseStatus');
-    const caseUsesEndpointInput = document.getElementById('caseUsesEndpoint') || document.getElementById('caseUsesClientEndpointUrl');
-    const targetServiceEndpoint = document.getElementById('targetServiceEndpoint');
-    const targetServiceTokenVal = document.getElementById('targetServiceTokenVal');
-    const targetServiceDB = document.getElementById('targetServiceDB');
-    const targetServicePASS = document.getElementById('targetServicePASS');
-    const targetServicePORT = document.getElementById('targetServicePORT');
-    const tServiceDBTable = document.getElementById('tServiceDBTable');
-    const tsTablePrimaryKey = document.getElementById('tsTablePrimaryKey');
-    const tsClientFilePath = document.getElementById('tsClientFilePath');
-
-    // --- Send Data Modal Elements ---
-    const sendDataModal = document.getElementById('sendDataModal');
-    const sendDataModalNodeIdInput = document.getElementById('sendDataModalNodeId');
-    const closeSendDataModalBtn = document.getElementById('closeSendDataModalBtn');
-    const saveSendDataBtn = document.getElementById('saveSendDataBtn');
-    const executePostBtn = document.getElementById('executePostBtn');
-    const sendDataEndpointUrlInput = document.getElementById('sendDataEndpointUrl');
-    const sendDataDbNameInput = document.getElementById('sendDataDbName');
-    const sendDataTableNameInput = document.getElementById('sendDataTableName');
-    const fetchTableStructureBtn = document.getElementById('fetchTableStructureBtn');
-    const formStructureContainer = document.getElementById('formStructureContainer');
-    const dynamicFormFieldsList = document.getElementById('dynamicFormFieldsList');
 
     let activeNode = null;
     let offsetX, offsetY;
@@ -110,12 +36,12 @@ document.addEventListener('DOMContentLoaded', () => {
     document.body.appendChild(iconSelectionMenu);
 
     const availableIcons = [
-        'fas fa-cogs', 'fas fa-comment-dots', 'fas fa-code', 'fas fa-globe', 
-        'fas fa-pencil-alt', 'fas fa-file-invoice', 'fas fa-database', 'fas fa-cloud', 
-        'fas fa-robot', 'fas fa-envelope', 'fas fa-bell', 'fas fa-terminal', 
-        'fas fa-hdd', 'fas fa-sitemap', 'fas fa-chart-bar', 'fas fa-server', 
-        'fas fa-users', 'fas fa-credit-card', 'fas fa-laptop-code', 'fas fa-plug', 
-        'fas fa-wifi', 'fas fa-shield-alt', 'fas fa-truck', 'fas fa-shopping-cart', 
+        'fas fa-cogs', 'fas fa-comment-dots', 'fas fa-code', 'fas fa-globe',
+        'fas fa-pencil-alt', 'fas fa-file-invoice', 'fas fa-database', 'fas fa-cloud',
+        'fas fa-robot', 'fas fa-envelope', 'fas fa-bell', 'fas fa-terminal',
+        'fas fa-hdd', 'fas fa-sitemap', 'fas fa-chart-bar', 'fas fa-server',
+        'fas fa-users', 'fas fa-credit-card', 'fas fa-laptop-code', 'fas fa-plug',
+        'fas fa-wifi', 'fas fa-shield-alt', 'fas fa-truck', 'fas fa-shopping-cart',
         'fas fa-solid fa-rss', 'fas fa-project-diagram', 'fas fa-paper-plane', 'fas fa-brain'
     ];
 
@@ -134,6 +60,44 @@ document.addEventListener('DOMContentLoaded', () => {
         renderWorkflow,
         hideAllContextMenus,
         addConnection
+    });
+
+    // Inicializar el módulo Generador de API CRUD separado
+    const apiGeneratorModule = initApiGeneratorModule({
+        getNodesData: () => nodesData,
+        saveWorkflowToLocalStorage,
+        renderWorkflow,
+        hideAllContextMenus
+    });
+
+    // Inicializar el módulo de Envío POST separado
+    const sendDataModule = initSendDataModule({
+        getNodesData: () => nodesData,
+        saveWorkflowToLocalStorage,
+        renderWorkflow,
+        hideAllContextMenus
+    });
+
+    // Inicializar el módulo Generador de Cliente API separado
+    const clientGeneratorModule = initClientGeneratorModule({
+        getNodesData: () => nodesData,
+        saveWorkflowToLocalStorage,
+        hideAllContextMenus
+    });
+
+    // Inicializar el módulo de Configuración de Base de Datos separado
+    const databaseNodeModule = initDatabaseNodeModule({
+        getNodesData: () => nodesData,
+        saveWorkflowToLocalStorage,
+        hideAllContextMenus
+    });
+
+    // Inicializar el módulo de Case Uses separado
+    const caseUsesModule = initCaseUsesModule({
+        getNodesData: () => nodesData,
+        saveWorkflowToLocalStorage,
+        renderWorkflow,
+        hideAllContextMenus
     });
 
     function generateUniqueId() {
@@ -195,18 +159,18 @@ document.addEventListener('DOMContentLoaded', () => {
         nodeDiv.addEventListener('dblclick', (e) => {
             if (!e.target.classList.contains('node-port') && !e.target.closest('.node-icon')) {
                 if (nodeConfig.type === 'crud-api' || (nodeConfig.icon && nodeConfig.icon.includes('fa-laptop-code'))) {
-                    showApiGeneratorModal(nodeConfig.id);
+                    apiGeneratorModule.showModal(nodeConfig.id);
                 } else if (nodeConfig.type === 'crud-client' || (nodeConfig.icon && nodeConfig.icon.includes('fa-plug'))) {
-                    showClientGeneratorModal(nodeConfig.id);
+                    clientGeneratorModule.showModal(nodeConfig.id);
                 } else if (nodeConfig.type === 'database' || (nodeConfig.icon && nodeConfig.icon.includes('fas fa-database'))) {
-                    showDatabaseConfigModal(nodeConfig.id);
+                    databaseNodeModule.showModal(nodeConfig.id);
                 } else if (nodeConfig.type === 'case-uses' || (nodeConfig.icon && (nodeConfig.icon.includes('fa-project-diagram') || nodeConfig.icon.includes('fa-rss')))) {
-                    showCaseUsesModal(nodeConfig.id);
+                    caseUsesModule.showModal(nodeConfig.id);
                 } else if (nodeConfig.type === 'send-data' || (nodeConfig.icon && nodeConfig.icon.includes('fa-paper-plane'))) {
-                    showSendDataModal(nodeConfig.id);
+                    sendDataModule.showModal(nodeConfig.id);
                 } else if (nodeConfig.type === 'rag-server' || (nodeConfig.icon && nodeConfig.icon.includes('fa-brain'))) {
                     ragModule.showRagServerModal(nodeConfig.id);
-                } else if (nodeConfig.type === 'mysql-master' || nodeConfig.type === 'mysql-replica' || nodeConfig.icon && (nodeConfig.icon.includes('fa-hdd') || nodeConfig.icon.includes('fa-server'))) {
+                } else if (nodeConfig.type === 'mysql-master' || nodeConfig.type === 'mysql-replica' || (nodeConfig.icon && (nodeConfig.icon.includes('fa-hdd') || nodeConfig.icon.includes('fa-server')))) {
                     masterReplicaModule.showModal(nodeConfig.id);
                 }
             }
@@ -332,7 +296,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     iconElement.classList.add(...newIconClass.split(' '));
                     const nodeIconContainer = nodeElement.querySelector('.node-icon');
                     nodeIconContainer.classList.remove('type-chat-message', 'type-code', 'type-api', 'type-edit-fields', 'type-disk', 'type-database', 'type-generic');
-                    
+
                     let newIconColorClass = '';
                     if (nodesData[nodeIndex].type === 'start') newIconColorClass = 'type-chat-message';
                     else if (nodesData[nodeIndex].type === 'code') newIconColorClass = 'type-code';
@@ -341,7 +305,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     else if (nodesData[nodeIndex].type === 'disk') newIconColorClass = 'type-disk';
                     else if (nodesData[nodeIndex].type === 'database') newIconColorClass = 'type-database';
                     else newIconColorClass = 'type-generic';
-                    
+
                     nodeIconContainer.classList.add(newIconColorClass);
                 }
             }
@@ -461,10 +425,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function addDragListeners(nodeElement) {
         nodeElement.addEventListener('mousedown', (e) => {
-            if (e.target.classList.contains('node-port') || 
-                e.target.classList.contains('delete-node-btn') || 
-                e.target.closest('.delete-node-btn') || 
-                e.target.closest('.node-icon') || 
+            if (e.target.classList.contains('node-port') ||
+                e.target.classList.contains('delete-node-btn') ||
+                e.target.closest('.delete-node-btn') ||
+                e.target.closest('.node-icon') ||
                 (e.target.classList.contains('node-title') && e.target.getAttribute('contenteditable') === 'true')) {
                 return;
             }
@@ -707,558 +671,19 @@ document.addEventListener('DOMContentLoaded', () => {
     function hideAllContextMenus() {
         hideConnectionContextMenu();
         hideIconSelectionMenu();
-        hideDatabaseConfigModal();
-        hideApiGeneratorModal();
-        hideClientGeneratorModal();
-        hideCaseUsesModal();
-        hideSendDataModal();
+        databaseNodeModule.hideModal();
+        apiGeneratorModule.hideModal();
+        clientGeneratorModule.hideModal();
+        caseUsesModule.hideModal();
+        sendDataModule.hideModal();
         ragModule.hideRagServerModal();
         masterReplicaModule.hideModal();
     }
 
-    function showDatabaseConfigModal(nodeId) {
-        hideAllContextMenus();
-        const node = nodesData.find(n => n.id === nodeId);
-        if (!node || !databaseConfigModal) return;
-        modalNodeIdInput.value = nodeId;
-        const dbConfig = node.dbConfig || {};
-        dbHostInput.value = dbConfig.host || '';
-        dbPortInput.value = dbConfig.port || '';
-        dbUsernameInput.value = dbConfig.username || '';
-        dbPasswordInput.value = dbConfig.password || '';
-        dbNameInput.value = dbConfig.dbName || '';
-        dbTableNameInput.value = dbConfig.tableName || '';
-        dbFieldsContainer.innerHTML = '';
-        (dbConfig.fields || []).forEach(field => {
-            addDynamicField(field.key, field.value);
-        });
-        if ((dbConfig.fields || []).length === 0) {
-            addDynamicField('', '');
-        }
-        databaseConfigModal.classList.add('show');
-    }
-
-    function hideDatabaseConfigModal() {
-        if (databaseConfigModal) databaseConfigModal.classList.remove('show');
-    }
-
-    function addDynamicField(key = '', value = '') {
-        if (!dbFieldsContainer) return;
-        const row = document.createElement('div');
-        row.classList.add('dynamic-field-row');
-        row.innerHTML = `
-            <input type="text" class="field-key" placeholder="Nombre del Campo" value="${key}">
-            <input type="text" class="field-value" placeholder="Valor del Campo" value="${value}">
-            <button class="remove-field-btn"><i class="fas fa-trash-alt"></i></button>
-        `;
-        dbFieldsContainer.appendChild(row);
-        row.querySelector('.remove-field-btn').addEventListener('click', () => row.remove());
-    }
-
-    async function saveDatabaseConfig() {
-        const nodeId = modalNodeIdInput.value;
-        const nodeIndex = nodesData.findIndex(n => n.id === nodeId);
-        if (nodeIndex === -1) return;
-
-        const fields = [];
-        dbFieldsContainer.querySelectorAll('.dynamic-field-row').forEach(row => {
-            const key = row.querySelector('.field-key').value.trim();
-            const value = row.querySelector('.field-value').value.trim();
-            if (key && value) fields.push({ key, value });
-        });
-
-        const dbConfigToSave = {
-            host: dbHostInput.value.trim(),
-            port: dbPortInput.value.trim(),
-            username: dbUsernameInput.value.trim(),
-            password: dbPasswordInput.value.trim(),
-            dbName: dbNameInput.value.trim(),
-            tableName: dbTableNameInput.value.trim(),
-            fields: fields
-        };
-
-        try {
-            const response = await fetch('./controllers/create_db_table.php', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(dbConfigToSave)
-            });
-            const result = await response.json();
-            if (response.ok) {
-                alert(`Configuración guardada: ${result.message}`);
-                nodesData[nodeIndex].dbConfig = dbConfigToSave;
-                saveWorkflowToLocalStorage();
-            } else {
-                alert(`Error del backend: ${result.message || 'Error desconocido'}`);
-            }
-        } catch (error) {
-            console.error('Error al comunicarse con el servidor:', error);
-            alert('Error de conexión con el servidor backend.');
-        } finally {
-            hideDatabaseConfigModal();
-        }
-    }
-
-    function showApiGeneratorModal(nodeId) {
-        hideAllContextMenus();
-        const node = nodesData.find(n => n.id === nodeId);
-        if (!node || !apiGeneratorModal) return;
-        apiModalNodeIdInput.value = nodeId;
-        const config = node.apiConfig || {};
-        if (apiHostInput) apiHostInput.value = config.host || 'localhost';
-        if (apiPortInput) apiPortInput.value = config.port || '3306';
-        if (apiUsernameInput) apiUsernameInput.value = config.username || 'root';
-        if (apiPasswordInput) apiPasswordInput.value = config.password || '';
-        if (apiDbNameInput) apiDbNameInput.value = config.dbName || '';
-        if (apiTableNameInput) apiTableNameInput.value = config.tableName || '';
-        if (apiResultContainer) apiResultContainer.style.display = node.generatedCode ? 'block' : 'none';
-        if (generatedPhpCodeArea) generatedPhpCodeArea.value = node.generatedCode || '';
-        apiGeneratorModal.classList.add('show');
-    }
-
-    function hideApiGeneratorModal() {
-        if (apiGeneratorModal) apiGeneratorModal.classList.remove('show');
-    }
-
-    if (closeApiModalBtn) closeApiModalBtn.addEventListener('click', hideApiGeneratorModal);
-
-    if (generateCrudBtn) {
-        generateCrudBtn.addEventListener('click', async () => {
-            const nodeId = apiModalNodeIdInput.value;
-            const payload = {
-                action: 'generate',
-                host: apiHostInput.value.trim(),
-                port: apiPortInput.value.trim(),
-                username: apiUsernameInput.value.trim(),
-                password: apiPasswordInput.value,
-                dbName: apiDbNameInput.value.trim(),
-                tableName: apiTableNameInput.value.trim(),
-                filePath: apiFilePathInput.value.trim()
-            };
-
-            try {
-                const response = await fetch('./controllers/generate_crud_api.php', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
-                const result = await response.json();
-                if (response.ok && result.success) {
-                    if (generatedPhpCodeArea) generatedPhpCodeArea.value = result.generatedCode;
-                    if (apiResultContainer) apiResultContainer.style.display = 'block';
-                    if (apiFilePathInput && !apiFilePathInput.value) apiFilePathInput.value = 'api';
-                    if (apiFileNameInput && result.defaultFileName) apiFileNameInput.value = result.defaultFileName;
-
-                    const nodeIndex = nodesData.findIndex(n => n.id === nodeId);
-                    if (nodeIndex !== -1) {
-                        nodesData[nodeIndex].apiConfig = payload;
-                        nodesData[nodeIndex].generatedCode = result.generatedCode;
-                        saveWorkflowToLocalStorage();
-                    }
-                } else {
-                    alert(`Error: ${result.message}`);
-                }
-            } catch (err) {
-                console.error('Error al generar la API CRUD:', err);
-                alert('Error al conectar con el servidor backend generate_crud_api.php.');
-            }
-        });
-    }
-
-    if (copyPhpCodeBtn) {
-        copyPhpCodeBtn.addEventListener('click', () => {
-            if (generatedPhpCodeArea) {
-                generatedPhpCodeArea.select();
-                navigator.clipboard.writeText(generatedPhpCodeArea.value);
-                alert('Código PHP copiado al portapapeles.');
-            }
-        });
-    }
-
-    if (saveFileToDiskBtn) {
-        saveFileToDiskBtn.addEventListener('click', async () => {
-            const code = generatedPhpCodeArea ? generatedPhpCodeArea.value : '';
-            const filePath = apiFilePathInput ? apiFilePathInput.value.trim() : '';
-            const fileName = apiFileNameInput ? apiFileNameInput.value.trim() : '';
-
-            if (!code) {
-                alert('Primero debes generar el código antes de guardarlo.');
-                return;
-            }
-            if (!fileName) {
-                alert('Por favor especifica un nombre para el archivo PHP.');
-                return;
-            }
-
-            const payload = { action: 'save', code: code, filePath: filePath, fileName: fileName };
-            try {
-                const response = await fetch('./controllers/generate_crud_api.php', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
-                const result = await response.json();
-                if (response.ok && result.success) {
-                    alert(`¡Éxito! ${result.message}`);
-                } else {
-                    alert(`Error al guardar: ${result.message}`);
-                }
-            } catch (err) {
-                console.error('Error al guardar archivo:', err);
-                alert('Error de conexión al intentar crear el archivo.');
-            }
-        });
-    }
-
-    function showClientGeneratorModal(nodeId) {
-        hideAllContextMenus();
-        const node = nodesData.find(n => n.id === nodeId);
-        if (!node || !clientGeneratorModal) return;
-        clientModalNodeIdInput.value = nodeId;
-        const config = node.clientConfig || {};
-        if (clientEndpointUrlInput) clientEndpointUrlInput.value = config.endpointUrl || 'http://localhost/api/UsuariosApi.php';
-        if (clientTokenInput) clientTokenInput.value = config.token || '';
-        if (clientPrimaryKeyInput) clientPrimaryKeyInput.value = config.primaryKey || 'id';
-        if (clientLanguageSelect) clientLanguageSelect.value = config.language || 'js';
-        if (clientResultContainer) clientResultContainer.style.display = node.generatedClientCode ? 'block' : 'none';
-        if (generatedClientCodeArea) generatedClientCodeArea.value = node.generatedClientCode || '';
-        clientGeneratorModal.classList.add('show');
-    }
-
-    function hideClientGeneratorModal() {
-        if (clientGeneratorModal) clientGeneratorModal.classList.remove('show');
-    }
-
-    if (closeClientModalBtn) closeClientModalBtn.addEventListener('click', hideClientGeneratorModal);
-
-    if (generateClientBtn) {
-        generateClientBtn.addEventListener('click', async () => {
-            const nodeId = clientModalNodeIdInput.value;
-            const payload = {
-                action: 'generate_client',
-                endpointUrl: clientEndpointUrlInput.value.trim(),
-                token: clientTokenInput.value.trim(),
-                primaryKey: clientPrimaryKeyInput.value.trim(),
-                clientLanguage: clientLanguageSelect.value
-            };
-
-            try {
-                const response = await fetch('./controllers/generate_crud_api.php', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
-                const result = await response.json();
-                if (response.ok && result.success) {
-                    if (generatedClientCodeArea) generatedClientCodeArea.value = result.generatedCode;
-                    if (clientResultContainer) clientResultContainer.style.display = 'block';
-                    if (clientFilePathInput && !clientFilePathInput.value) clientFilePathInput.value = 'clients';
-                    if (clientFileNameInput && result.defaultFileName) clientFileNameInput.value = result.defaultFileName;
-
-                    const nodeIndex = nodesData.findIndex(n => n.id === nodeId);
-                    if (nodeIndex !== -1) {
-                        nodesData[nodeIndex].clientConfig = payload;
-                        nodesData[nodeIndex].generatedClientCode = result.generatedCode;
-                        saveWorkflowToLocalStorage();
-                    }
-                } else {
-                    alert(`Error: ${result.message}`);
-                }
-            } catch (err) {
-                console.error('Error al generar cliente API:', err);
-                alert('Error de conexión con el backend.');
-            }
-        });
-    }
-
-    if (copyClientCodeBtn) {
-        copyClientCodeBtn.addEventListener('click', () => {
-            if (generatedClientCodeArea) {
-                generatedClientCodeArea.select();
-                navigator.clipboard.writeText(generatedClientCodeArea.value);
-                alert('Código de cliente copiado al portapapeles.');
-            }
-        });
-    }
-
-    if (saveClientFileBtn) {
-        saveClientFileBtn.addEventListener('click', async () => {
-            const code = generatedClientCodeArea ? generatedClientCodeArea.value : '';
-            const filePath = clientFilePathInput ? clientFilePathInput.value.trim() : '';
-            const fileName = clientFileNameInput ? clientFileNameInput.value.trim() : '';
-
-            if (!code || !fileName) {
-                alert('Faltan el código o el nombre del archivo.');
-                return;
-            }
-
-            const payload = { action: 'save', code: code, filePath: filePath, fileName: fileName };
-            try {
-                const response = await fetch('./controllers/generate_crud_api.php', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
-                const result = await response.json();
-                if (response.ok && result.success) {
-                    alert(`¡Éxito! ${result.message}`);
-                } else {
-                    alert(`Error al guardar: ${result.message}`);
-                }
-            } catch (err) {
-                console.error('Error al guardar archivo en disco:', err);
-                alert('Error de red al intentar guardar.');
-            }
-        });
-    }
-
-    function showCaseUsesModal(nodeId) {
-        hideAllContextMenus();
-        const node = nodesData.find(n => n.id === nodeId);
-        if (!node || !caseUsesModal) return;
-        if (caseUsesModalNodeIdInput) caseUsesModalNodeIdInput.value = nodeId;
-        const config = node.caseUsesConfig || {};
-        if (caseTitleInput) caseTitleInput.value = config.title || node.title || '';
-        if (caseDescriptionInput) caseDescriptionInput.value = config.description || '';
-        if (caseStatusSelect) caseStatusSelect.value = config.status || 'pending';
-        if (caseUsesEndpointInput) caseUsesEndpointInput.value = config.endpointUrl || '';
-        caseUsesModal.classList.add('show');
-    }
-
-    function hideCaseUsesModal() {
-        if (caseUsesModal) caseUsesModal.classList.remove('show');
-    }
-
-    if (closeCaseUsesModalBtn) {
-        closeCaseUsesModalBtn.addEventListener('click', hideCaseUsesModal);
-    }
-
-    if (saveCaseUsesBtn) {
-        saveCaseUsesBtn.addEventListener('click', async () => {
-            const nodeId = caseUsesModalNodeIdInput ? caseUsesModalNodeIdInput.value : null;
-            const nodeIndex = nodesData.findIndex(n => n.id === nodeId);
-            const caseConfig = {
-                title: caseTitleInput ? caseTitleInput.value.trim() : 'Case Uses',
-                description: caseDescriptionInput ? caseDescriptionInput.value.trim() : '',
-                status: caseStatusSelect ? caseStatusSelect.value : 'pending',
-                endpointUrl: caseUsesEndpointInput ? caseUsesEndpointInput.value.trim() : 'http://localhost/myflow/public/controllers/generate_case_uses.php',
-                targetServiceEndpoint: targetServiceEndpoint.value.trim(),
-                targetServiceTokenVal: targetServiceTokenVal.value.trim(),
-                db: targetServiceDB.value.trim(),
-                pass: targetServicePASS.value.trim(),
-                port: targetServicePORT.value.trim(),
-                tableName: tServiceDBTable.value.trim(),
-                primaryKey: tsTablePrimaryKey.value.trim(),
-                tsClientFilePath: tsClientFilePath.value.trim()
-            };
-
-            if (caseConfig.endpointUrl) {
-                try {
-                    await fetch(caseConfig.endpointUrl, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(caseConfig)
-                    });
-                } catch (err) {
-                    console.info('Endpoint de backend no disponible aún.');
-                }
-            }
-
-            if (nodeIndex !== -1) {
-                nodesData[nodeIndex].caseUsesConfig = caseConfig;
-                nodesData[nodeIndex].title = caseConfig.title || 'case Uses';
-                renderWorkflow();
-                saveWorkflowToLocalStorage();
-                alert('Caso de uso guardado correctamente.');
-            }
-            hideCaseUsesModal();
-        });
-    }
-
-    function showSendDataModal(nodeId) {
-        hideAllContextMenus();
-        const node = nodesData.find(n => n.id === nodeId);
-        if (!node || !sendDataModal) return;
-        if (sendDataModalNodeIdInput) sendDataModalNodeIdInput.value = nodeId;
-        const config = node.sendDataConfig || {};
-        if (sendDataEndpointUrlInput) sendDataEndpointUrlInput.value = config.endpointUrl || '';
-        if (sendDataDbNameInput) sendDataDbNameInput.value = config.dbName || '';
-        if (sendDataTableNameInput) sendDataTableNameInput.value = config.tableName || '';
-        if (config.formFields && config.formFields.length > 0) {
-            renderDynamicFormFields(config.formFields);
-            if (formStructureContainer) formStructureContainer.style.display = 'block';
-        } else {
-            if (formStructureContainer) formStructureContainer.style.display = 'none';
-            if (dynamicFormFieldsList) dynamicFormFieldsList.innerHTML = '';
-        }
-        sendDataModal.classList.add('show');
-    }
-
-    function hideSendDataModal() {
-        if (sendDataModal) sendDataModal.classList.remove('show');
-    }
-
-    if (closeSendDataModalBtn) {
-        closeSendDataModalBtn.addEventListener('click', hideSendDataModal);
-    }
-
-    async function renderDynamicFormFields(fields) {
-        if (!dynamicFormFieldsList) return;
-        dynamicFormFieldsList.innerHTML = '';
-        const dbName = sendDataDbNameInput ? sendDataDbNameInput.value.trim() : '';
-
-        for (const field of fields) {
-            if (field.Extra && field.Extra.includes('auto_increment')) continue;
-            const row = document.createElement('div');
-            row.classList.add('dynamic-field-row');
-            row.style.cssText = "display: flex; gap: 10px; margin-bottom: 8px; align-items: center;";
-
-            const isForeignKey = field.Field.includes("id_") || field.Field.includes("_id");
-            if (isForeignKey) {
-                row.innerHTML = `
-                    <label style="color: #fff; flex: 1; font-size: 13px;">${field.Field} <small style="color: #aaa;">(Buscando relación...)</small></label>
-                    <select class="field-value" data-field-name="${field.Field}" style="flex: 2; padding: 6px; background: #3a3a3a; border: 1px solid #555; color: #fff; border-radius: 4px;">
-                        <option value="">Cargando opciones...</option>
-                    </select>
-                `;
-                dynamicFormFieldsList.appendChild(row);
-                const selectElement = row.querySelector('select');
-
-                try {
-                    const response = await fetch('./controllers/get_foreign_options.php', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ dbName: dbName, field: field.Field })
-                    });
-                    const result = await response.json();
-                    if (result.success && Array.isArray(result.data)) {
-                        selectElement.innerHTML = '<option value="">-- Seleccione una opción --</option>';
-                        result.data.forEach(item => {
-                            const keys = Object.keys(item);
-                            const idVal = item[field.Field] || item[keys[0]] || Object.values(item)[0];
-                            const firstThreeCols = keys.slice(0, 3).map(col => item[col]);
-                            const labelVal = firstThreeCols.join(' - ');
-                            const option = document.createElement('option');
-                            option.value = idVal;
-                            option.textContent = labelVal;
-                            if (String(field.value) === String(idVal)) {
-                                option.selected = true;
-                            }
-                            selectElement.appendChild(option);
-                        });
-                    } else {
-                        selectElement.innerHTML = `<option value="">Sin registros encontrados</option>`;
-                    }
-                } catch (err) {
-                    console.error(`Error resolviendo FK para ${field.Field}:`, err);
-                    selectElement.innerHTML = `<option value="">Error de conexión con el servidor</option>`;
-                }
-            } else {
-                row.innerHTML = `
-                    <label style="color: #fff; flex: 1; font-size: 13px;">${field.Field} <small style="color: #aaa;">(${field.Type})</small></label>
-                    <input type="text" class="field-value" placeholder="Valor para ${field.Field}" data-field-name="${field.Field}" value="${field.value || ''}" style="flex: 2; padding: 6px; background: #3a3a3a; border: 1px solid #555; color: #fff; border-radius: 4px;">
-                `;
-                dynamicFormFieldsList.appendChild(row);
-            }
-        }
-    }
-
-    if (fetchTableStructureBtn) {
-        fetchTableStructureBtn.addEventListener('click', async () => {
-            const dbName = sendDataDbNameInput ? sendDataDbNameInput.value.trim() : '';
-            const tableName = sendDataTableNameInput ? sendDataTableNameInput.value.trim() : '';
-            if (!dbName || !tableName) {
-                alert('Por favor especifica el nombre de la base de datos y la tabla.');
-                return;
-            }
-
-            try {
-                const response = await fetch('./controllers/get_table_schema.php', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ dbName, tableName, host: 'localhost', port: '3306', username: 'root', password: '' })
-                });
-                const result = await response.json();
-                if (response.ok && result.success) {
-                    renderDynamicFormFields(result.fields);
-                    if (formStructureContainer) formStructureContainer.style.display = 'block';
-                    alert('¡Estructura leída con éxito! Formulario generado.');
-                } else {
-                    alert(`Error al leer tabla: ${result.message}`);
-                }
-            } catch (err) {
-                console.error('Error de conexión:', err);
-                alert('No se pudo conectar con el servidor para leer la estructura de la tabla.');
-            }
-        });
-    }
-
-    if (executePostBtn) {
-        executePostBtn.addEventListener('click', async () => {
-            const endpointUrl = sendDataEndpointUrlInput ? sendDataEndpointUrlInput.value.trim() : '';
-            if (!endpointUrl) {
-                alert('Por favor especifica la URL del Endpoint de destino.');
-                return;
-            }
-            const payload = {};
-            if (dynamicFormFieldsList) {
-                dynamicFormFieldsList.querySelectorAll('.field-value').forEach(input => {
-                    payload[input.dataset.fieldName] = input.value.trim();
-                });
-            }
-
-            try {
-                const response = await fetch(endpointUrl, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
-                const result = await response.json().catch(() => ({}));
-                if (response.ok) {
-                    alert('¡Petición POST ejecutada con éxito! Respuesta: ' + JSON.stringify(result));
-                } else {
-                    alert('Error en el servidor de destino: ' + (result.message || response.statusText));
-                }
-            } catch (err) {
-                console.error('Error al realizar el envío POST:', err);
-                alert('Error de red al intentar conectar con el endpoint.');
-            }
-        });
-    }
-
-    if (saveSendDataBtn) {
-        saveSendDataBtn.addEventListener('click', () => {
-            const nodeId = sendDataModalNodeIdInput ? sendDataModalNodeIdInput.value : null;
-            const nodeIndex = nodesData.findIndex(n => n.id === nodeId);
-            const formFields = [];
-            if (dynamicFormFieldsList) {
-                dynamicFormFieldsList.querySelectorAll('.field-value').forEach(input => {
-                    formFields.push({ Field: input.dataset.fieldName, Type: 'VARCHAR', value: input.value.trim() });
-                });
-            }
-
-            const sendDataConfig = {
-                endpointUrl: sendDataEndpointUrlInput ? sendDataEndpointUrlInput.value.trim() : '',
-                dbName: sendDataDbNameInput ? sendDataDbNameInput.value.trim() : '',
-                tableName: sendDataTableNameInput ? sendDataTableNameInput.value.trim() : '',
-                formFields: formFields
-            };
-
-            if (nodeIndex !== -1) {
-                nodesData[nodeIndex].sendDataConfig = sendDataConfig;
-                nodesData[nodeIndex].subtitle = sendDataConfig.tableName ? `Tabla: ${sendDataConfig.tableName}` : 'Formulario POST';
-                renderWorkflow();
-                saveWorkflowToLocalStorage();
-                alert('Configuración y formulario guardados correctamente.');
-            }
-            hideSendDataModal();
-        });
-    }
-
     document.addEventListener('click', (e) => {
-        if (!e.target.closest('.context-menu') && 
-            !e.target.closest('.icon-selection-menu') && 
-            !e.target.closest('.modal-content') && 
+        if (!e.target.closest('.context-menu') &&
+            !e.target.closest('.icon-selection-menu') &&
+            !e.target.closest('.modal-content') &&
             !e.target.closest('.floating-show-chat-btn')) {
             hideAllContextMenus();
         }
@@ -1311,18 +736,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Organiza el desarrollo de nodos, antes se generaban al azar.
     addNodeBtn.addEventListener('click', () => {
-        const randomX = workflowCanvas.offsetWidth -300; // Math.floor(Math.random() * (workflowCanvas.offsetWidth - 200));
-        const randomY = 100; // Math.floor(Math.random() * (workflowCanvas.offsetHeight - 300));
+        const randomX = workflowCanvas.offsetWidth - 300;
+        const randomY = 100;
         addNode('rag-server', 'RAG Server', 'Weaviate Docker', randomX, randomY, 'fas fa-brain');
     });
 
     downloadWorkflowBtn.addEventListener('click', downloadWorkflowAsJson);
     uploadWorkflowBtn.addEventListener('click', () => uploadWorkflowInput.click());
     uploadWorkflowInput.addEventListener('change', uploadWorkflowFromJsonFile);
-
-    if (closeDbModalBtn) closeDbModalBtn.addEventListener('click', hideDatabaseConfigModal);
-    if (saveDbConfigBtn) saveDbConfigBtn.addEventListener('click', saveDatabaseConfig);
-    if (addFieldBtn) addFieldBtn.addEventListener('click', () => addDynamicField('', ''));
 
     const storedData = localStorage.getItem(LOCAL_STORAGE_KEY);
     if (storedData) {
