@@ -12,19 +12,22 @@ export function initFlowExecutorModule({
         style.id = 'flowExecutorStyles';
         style.textContent = `
             .node.node-executing {
-                border: 3px solid #f59e0b !important;
+                outline: 3px solid #f59e0b !important;
+                outline-offset: 0px;
                 box-shadow: 0 0 18px rgba(245, 158, 11, 0.75) !important;
-                transition: all 0.25s ease;
+                transition: outline-color 0.25s ease, box-shadow 0.25s ease;
             }
             .node.node-executed-success {
-                border: 3px solid #10b981 !important;
+                outline: 3px solid #10b981 !important;
+                outline-offset: 0px;
                 box-shadow: 0 0 16px rgba(16, 185, 129, 0.65) !important;
-                transition: all 0.25s ease;
+                transition: outline-color 0.25s ease, box-shadow 0.25s ease;
             }
             .node.node-executed-error {
-                border: 3px solid #ef4444 !important;
+                outline: 3px solid #ef4444 !important;
+                outline-offset: 0px;
                 box-shadow: 0 0 16px rgba(239, 68, 68, 0.7) !important;
-                transition: all 0.25s ease;
+                transition: outline-color 0.25s ease, box-shadow 0.25s ease;
             }
         `;
         document.head.appendChild(style);
