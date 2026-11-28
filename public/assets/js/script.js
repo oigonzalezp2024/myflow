@@ -5,6 +5,7 @@ import { initSendDataModule } from './send_data_node.js';
 import { initClientGeneratorModule } from './client_generator_node.js';
 import { initDatabaseNodeModule } from './database_node.js';
 import { initCaseUsesModule } from './case_uses_node.js';
+import { initFlowExecutorModule } from './flow_executor_node.js';
 
 document.addEventListener('DOMContentLoaded', () => {
     const workflowCanvas = document.getElementById('workflowCanvas');
@@ -42,10 +43,10 @@ document.addEventListener('DOMContentLoaded', () => {
         'fas fa-hdd', 'fas fa-sitemap', 'fas fa-chart-bar', 'fas fa-server',
         'fas fa-users', 'fas fa-credit-card', 'fas fa-laptop-code', 'fas fa-plug',
         'fas fa-wifi', 'fas fa-shield-alt', 'fas fa-truck', 'fas fa-shopping-cart',
-        'fas fa-solid fa-rss', 'fas fa-project-diagram', 'fas fa-paper-plane', 'fas fa-brain'
+        'fas fa-solid fa-rss', 'fas fa-project-diagram', 'fas fa-paper-plane', 'fas fa-brain',
+        'fas fa-flag-checkered'
     ];
 
-    // Inicializar el módulo RAG separado
     const ragModule = initRagNodeModule({
         getNodesData: () => nodesData,
         saveWorkflowToLocalStorage,
@@ -53,7 +54,6 @@ document.addEventListener('DOMContentLoaded', () => {
         hideAllContextMenus
     });
 
-    // Inicializar el módulo Master / Réplica separado
     const masterReplicaModule = initMasterReplicaModule({
         getNodesData: () => nodesData,
         saveWorkflowToLocalStorage,
@@ -62,7 +62,6 @@ document.addEventListener('DOMContentLoaded', () => {
         addConnection
     });
 
-    // Inicializar el módulo Generador de API CRUD separado
     const apiGeneratorModule = initApiGeneratorModule({
         getNodesData: () => nodesData,
         saveWorkflowToLocalStorage,
@@ -70,7 +69,6 @@ document.addEventListener('DOMContentLoaded', () => {
         hideAllContextMenus
     });
 
-    // Inicializar el módulo de Envío POST separado
     const sendDataModule = initSendDataModule({
         getNodesData: () => nodesData,
         saveWorkflowToLocalStorage,
@@ -78,23 +76,28 @@ document.addEventListener('DOMContentLoaded', () => {
         hideAllContextMenus
     });
 
-    // Inicializar el módulo Generador de Cliente API separado
     const clientGeneratorModule = initClientGeneratorModule({
         getNodesData: () => nodesData,
         saveWorkflowToLocalStorage,
         hideAllContextMenus
     });
 
-    // Inicializar el módulo de Configuración de Base de Datos separado
     const databaseNodeModule = initDatabaseNodeModule({
         getNodesData: () => nodesData,
         saveWorkflowToLocalStorage,
         hideAllContextMenus
     });
 
-    // Inicializar el módulo de Case Uses separado
     const caseUsesModule = initCaseUsesModule({
         getNodesData: () => nodesData,
+        saveWorkflowToLocalStorage,
+        renderWorkflow,
+        hideAllContextMenus
+    });
+
+    const flowExecutorModule = initFlowExecutorModule({
+        getNodesData: () => nodesData,
+        getConnectionsData: () => connectionsData,
         saveWorkflowToLocalStorage,
         renderWorkflow,
         hideAllContextMenus
@@ -123,6 +126,7 @@ document.addEventListener('DOMContentLoaded', () => {
             case 'start': nodeTypeClass = 'node-start'; headerContent = 'de chat'; break;
             case 'code': case 'api': case 'edit-fields': nodeTypeClass = 'node-process'; break;
             case 'disk': nodeTypeClass = 'node-end'; break;
+            case 'flow-executor': nodeTypeClass = 'node-end'; headerContent = 'Cierre / Ejecutar'; break;
             case 'database': nodeTypeClass = 'node-process'; headerContent = 'Database'; break;
             case 'crud-api': nodeTypeClass = 'node-process'; headerContent = 'API Generator'; break;
             case 'crud-client': nodeTypeClass = 'node-process'; headerContent = 'API Client'; break;
@@ -138,7 +142,7 @@ document.addEventListener('DOMContentLoaded', () => {
         else if (nodeConfig.type === 'code') iconColorClass = 'type-code';
         else if (['api', 'crud-api', 'crud-client', 'send-data', 'rag-server', 'mysql-master', 'mysql-replica'].includes(nodeConfig.type)) iconColorClass = 'type-api';
         else if (nodeConfig.type === 'edit-fields') iconColorClass = 'type-edit-fields';
-        else if (nodeConfig.type === 'disk') iconColorClass = 'type-disk';
+        else if (nodeConfig.type === 'disk' || nodeConfig.type === 'flow-executor') iconColorClass = 'type-disk';
         else if (nodeConfig.type === 'database') iconColorClass = 'type-database';
         else if (nodeConfig.type === 'case-uses') iconColorClass = 'type-api';
         else iconColorClass = 'type-generic';
@@ -158,7 +162,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
         nodeDiv.addEventListener('dblclick', (e) => {
             if (!e.target.classList.contains('node-port') && !e.target.closest('.node-icon')) {
-                if (nodeConfig.type === 'crud-api' || (nodeConfig.icon && nodeConfig.icon.includes('fa-laptop-code'))) {
+                if (nodeConfig.type === 'flow-executor' || (nodeConfig.icon && nodeConfig.icon.includes('fa-flag-checkered'))) {
+                    flowExecutorModule.showModal(nodeConfig.id);
+                } else if (nodeConfig.type === 'crud-api' || (nodeConfig.icon && nodeConfig.icon.includes('fa-laptop-code'))) {
                     apiGeneratorModule.showModal(nodeConfig.id);
                 } else if (nodeConfig.type === 'crud-client' || (nodeConfig.icon && nodeConfig.icon.includes('fa-plug'))) {
                     clientGeneratorModule.showModal(nodeConfig.id);
@@ -284,7 +290,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 nodesData[nodeIndex].type = 'mysql-master';
             } else if (newIconClass.includes('fa-server')) {
                 nodesData[nodeIndex].type = 'mysql-replica';
-            } else if (['database', 'crud-api', 'crud-client', 'case-uses', 'send-data', 'rag-server', 'mysql-master', 'mysql-replica'].includes(nodesData[nodeIndex].type)) {
+            } else if (newIconClass.includes('fa-flag-checkered')) {
+                nodesData[nodeIndex].type = 'flow-executor';
+            } else if (['database', 'crud-api', 'crud-client', 'case-uses', 'send-data', 'rag-server', 'mysql-master', 'mysql-replica', 'flow-executor'].includes(nodesData[nodeIndex].type)) {
                 nodesData[nodeIndex].type = 'generic';
             }
 
@@ -302,7 +310,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     else if (nodesData[nodeIndex].type === 'code') newIconColorClass = 'type-code';
                     else if (['api', 'crud-api', 'crud-client', 'case-uses', 'send-data', 'rag-server', 'mysql-master', 'mysql-replica'].includes(nodesData[nodeIndex].type)) newIconColorClass = 'type-api';
                     else if (nodesData[nodeIndex].type === 'edit-fields') newIconColorClass = 'type-edit-fields';
-                    else if (nodesData[nodeIndex].type === 'disk') newIconColorClass = 'type-disk';
+                    else if (nodesData[nodeIndex].type === 'disk' || nodesData[nodeIndex].type === 'flow-executor') newIconColorClass = 'type-disk';
                     else if (nodesData[nodeIndex].type === 'database') newIconColorClass = 'type-database';
                     else newIconColorClass = 'type-generic';
 
@@ -678,6 +686,7 @@ document.addEventListener('DOMContentLoaded', () => {
         sendDataModule.hideModal();
         ragModule.hideRagServerModal();
         masterReplicaModule.hideModal();
+        flowExecutorModule.hideModal();
     }
 
     document.addEventListener('click', (e) => {
@@ -734,7 +743,6 @@ document.addEventListener('DOMContentLoaded', () => {
         { lineId: 'line-node-editfields-node-end-0006', fromNodeId: 'node-editfields', toNodeId: 'node-end' }
     ];
 
-    // Organiza el desarrollo de nodos, antes se generaban al azar.
     addNodeBtn.addEventListener('click', () => {
         const randomX = workflowCanvas.offsetWidth - 300;
         const randomY = 100;

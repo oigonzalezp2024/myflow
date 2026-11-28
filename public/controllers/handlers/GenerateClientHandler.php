@@ -1,21 +1,30 @@
 <?php
 class GenerateClientHandler {
     public static function execute(array $data): void {
-        $endpointUrl = $data['endpointUrl'] ?? 'http://localhost/api/MiApi.php';
-        $token = $data['token'] ?? 'aqui_tu_token_seguro';
-        $primaryKey = $data['primaryKey'] ?? 'id';
-        $clientLanguage = $data['clientLanguage'] ?? 'js';
+        $endpointUrl = trim((string)($data['endpointUrl'] ?? 'http://localhost/api/MiApi.php'));
+        $token = (string)($data['token'] ?? 'aqui_tu_token_seguro');
+        $primaryKey = (string)($data['primaryKey'] ?? 'id');
+        $clientLanguage = strtolower((string)($data['clientLanguage'] ?? $data['language'] ?? 'js'));
+        $ext = ($clientLanguage === 'php') ? 'php' : 'js';
 
-        if ($clientLanguage === 'js') {
+        $entityBase = self::resolveEntityBase($data, $endpointUrl);
+        $className = $entityBase . 'Client';
+        $defaultFileName = $className . '.' . $ext;
+
+        $escapedEndpoint = addslashes($endpointUrl);
+        $escapedToken = addslashes($token);
+        $escapedPrimaryKey = addslashes($primaryKey);
+
+        if ($ext === 'js') {
             $clientCode = "/**\n";
             $clientCode .= " * Cliente JavaScript autogenerado para consumir la API\n";
             $clientCode .= " * Endpoint: {$endpointUrl}\n";
             $clientCode .= " */\n\n";
-            $clientCode .= "class ApiClient {\n";
-            $clientCode .= "    constructor() {\n";
-            $clientCode .= "        this.baseUrl = '{$endpointUrl}';\n";
-            $clientCode .= "        this.token = '{$token}';\n";
-            $clientCode .= "        this.primaryKey = '{$primaryKey}';\n";
+            $clientCode .= "class {$className} {\n";
+            $clientCode .= "    constructor(baseUrl = '{$escapedEndpoint}', token = '{$escapedToken}', primaryKey = '{$escapedPrimaryKey}') {\n";
+            $clientCode .= "        this.baseUrl = baseUrl;\n";
+            $clientCode .= "        this.token = token;\n";
+            $clientCode .= "        this.primaryKey = primaryKey;\n";
             $clientCode .= "    }\n\n";
             $clientCode .= "    async request(method = 'GET', data = null, id = null) {\n";
             $clientCode .= "        let url = this.baseUrl;\n";
@@ -46,19 +55,17 @@ class GenerateClientHandler {
             $clientCode .= "    update(id, data) { return this.request('PUT', data, id); }\n";
             $clientCode .= "    delete(id) { return this.request('DELETE', null, id); }\n";
             $clientCode .= "}\n";
-
-            $defaultFileName = "ApiClient.js";
         } else {
             $clientCode = "<?php\n";
             $clientCode .= "/**\n";
             $clientCode .= " * Cliente PHP cURL autogenerado para consumir la API\n";
             $clientCode .= " * Endpoint: {$endpointUrl}\n";
             $clientCode .= " */\n\n";
-            $clientCode .= "class ApiClient {\n";
+            $clientCode .= "class {$className} {\n";
             $clientCode .= "    private \$baseUrl;\n";
             $clientCode .= "    private \$token;\n";
             $clientCode .= "    private \$primaryKey;\n\n";
-            $clientCode .= "    public function __construct(\$baseUrl = '{$endpointUrl}', \$token = '{$token}', \$primaryKey = '{$primaryKey}') {\n";
+            $clientCode .= "    public function __construct(\$baseUrl = '{$escapedEndpoint}', \$token = '{$escapedToken}', \$primaryKey = '{$escapedPrimaryKey}') {\n";
             $clientCode .= "        \$this->baseUrl = \$baseUrl;\n";
             $clientCode .= "        \$this->token = \$token;\n";
             $clientCode .= "        \$this->primaryKey = \$primaryKey;\n";
@@ -89,16 +96,43 @@ class GenerateClientHandler {
             $clientCode .= "    public function update(\$id, \$data) { return \$this->send('PUT', \$data, \$id); }\n";
             $clientCode .= "    public function delete(\$id) { return \$this->send('DELETE', null, \$id); }\n";
             $clientCode .= "}\n";
-
-            $defaultFileName = "ApiClient.php";
         }
 
         echo json_encode([
             'success' => true,
-            'message' => 'Código de cliente generado exitosamente.',
+            'message' => "Código de cliente ({$defaultFileName}) generado exitosamente.",
             'generatedCode' => $clientCode,
-            'defaultFileName' => $defaultFileName
+            'defaultFileName' => $defaultFileName,
+            'className' => $className
         ]);
         exit();
+    }
+
+    private static function resolveEntityBase(array $data, string $endpointUrl): string {
+        $candidates = [
+            $data['entityName'] ?? '',
+            $data['suggestedFileName'] ?? '',
+            parse_url($endpointUrl, PHP_URL_PATH) ?: $endpointUrl
+        ];
+
+        foreach ($candidates as $raw) {
+            $raw = trim((string)$raw);
+            if ($raw === '') {
+                continue;
+            }
+            $lastSegment = basename(str_replace('\\', '/', explode('?', $raw)[0]));
+            $cleaned = preg_replace('/^(cliente|client)\s*(api)?\s*/i', '', $lastSegment);
+            $cleaned = preg_replace('/(Api|Client)\.(php|js)$/i', '', (string)$cleaned);
+            $cleaned = preg_replace('/\.(php|js)$/i', '', (string)$cleaned);
+            $cleaned = preg_replace('/[^a-zA-Z0-9_]/', '', (string)$cleaned);
+
+            if ($cleaned === '' || preg_match('/^(api|client|apiclient|clientapi|miapi)$/i', $cleaned)) {
+                continue;
+            }
+
+            return ucfirst($cleaned);
+        }
+
+        return 'Api';
     }
 }

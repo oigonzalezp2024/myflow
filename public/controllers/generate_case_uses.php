@@ -1,85 +1,175 @@
 <?php
-// Configuración de cabeceras para CORS
-header("Access-Control-Allow-Origin: *"); // AJUSTA ESTO EN PRODUCCIÓN POR SEGURIDAD
+header("Access-Control-Allow-Origin: *");
 header("Access-Control-Allow-Methods: POST, GET, OPTIONS");
 header("Access-Control-Allow-Headers: Content-Type, Authorization");
-header("Content-Type: application/json");
+header("Content-Type: application/json; charset=utf-8");
 
-// Iniciar sesión para acceder a las credenciales guardadas por el servidor
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-require __DIR__ . '/../clients/ApiClient.php';
-
-// Manejo de la petición OPTIONS (pre-flight request)
-if ($_SERVER['REQUEST_METHOD'] == 'OPTIONS') {
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(200);
     exit();
 }
 
-// Obtener y decodificar los datos JSON
 $input = file_get_contents('php://input');
-$data = json_decode($input, true);
+$payload = json_decode($input, true);
 
-// Validar los datos recibidos
-if (
-    !isset($data['title'], $data['description'], $data['status'], $data['endpointUrl'])
-) {
-    http_response_code(400); // Bad Request
-    echo json_encode(['success' => false, 'message' => $input]);
-    exit();
-}
-
-$primaryKey            = $data['title'] ?? 'id_proveedor';
-$tableName             = $data['tableName'] ?? 'pedidos';
-$db                    = $data['db'] ?? 'test_insumos';
-$port                  = $data['port'] ?? '';
-$pass                  = $data['pass'] ?? '';
-$targetServiceEndpoint = $data['targetServiceEndpoint'] ?? 'http://localhost/myflow/public/api/insumos/proveedores/';
-$targetServiceTokenVal = $_SESSION['api_tokens'][$tableName] ?? null;
-
-if (!$targetServiceTokenVal) {
-    // Si no está en sesión (por ejemplo, peticiones desacopladas), puedes usar un fallback persistente en disco/BD
-    http_response_code(500);
+if (!is_array($payload)) {
+    http_response_code(400);
     echo json_encode([
-        'success' => false, 
-        'message' => "No se encontró el token de sesión registrado para la tabla '{$tableName}'."
+        'success' => false,
+        'message' => 'JSON inválido en la petición.',
+        'raw' => $input
     ]);
     exit();
 }
 
-$tsClientFilePath      = $data['tsClientFilePath'];
+if (!isset($payload['title'], $payload['description'], $payload['status'], $payload['endpointUrl'])) {
+    http_response_code(400);
+    echo json_encode([
+        'success' => false,
+        'message' => 'Faltan campos obligatorios (title, description, status, endpointUrl).',
+        'received' => $payload
+    ]);
+    exit();
+}
 
-// Token con el que este cliente se autentica ante el API Intermediario
-$intermediaryToken = 'TU_TOKEN_INTERMEDIARIO_SECRETO';
-$endpointIntermediary = 'http://localhost/myflow/public/controllers/consumo.php';
+$primaryKey            = (string)($payload['primaryKey'] ?? $payload['title'] ?? 'id_proveedor');
+$tableName             = preg_replace('/[^a-zA-Z0-9_]/', '', (string)($payload['tableName'] ?? 'pedidos'));
+$db                    = (string)($payload['db'] ?? 'test_insumos');
+$port                  = (string)($payload['port'] ?? '3306');
+$pass                  = (string)($payload['pass'] ?? '');
+$host                  = (string)($payload['host'] ?? 'localhost');
+$targetServiceEndpoint = (string)($payload['targetServiceEndpoint'] ?? $payload['endpointUrl'] ?? 'http://localhost/myflow/public/api/insumos/proveedores/');
+$tsClientFilePath      = trim((string)($payload['tsClientFilePath'] ?? 'clients'), '/\\');
 
-// Instanciamos el cliente apuntando al intermediario con su respectivo token de acceso
-$apiClient = new ApiClient($endpointIntermediary, $intermediaryToken, $primaryKey);
+$sessionKey = preg_replace('/[^a-zA-Z0-9_]/', '_', "{$db}_{$tableName}");
+$targetServiceTokenVal = $_SESSION['api_tokens'][$sessionKey]
+    ?? $_SESSION['api_tokens'][$tableName]
+    ?? ($payload['targetServiceToken'] ?? null)
+    ?? ($payload['targetServiceTokenVal'] ?? null)
+    ?? 'TOKEN_NO_CONFIGURADO';
+
+$entityPascal = ucfirst($tableName ?: 'Api');
+
+$searchDirs = array_filter(array_unique([
+    realpath(__DIR__ . '/../clients') ?: (__DIR__ . '/../clients'),
+    realpath(__DIR__ . '/../../clients') ?: (__DIR__ . '/../../clients'),
+    realpath(__DIR__ . '/../../project/clients') ?: (__DIR__ . '/../../project/clients'),
+    realpath(__DIR__ . '/../../../project/clients') ?: (__DIR__ . '/../../../project/clients'),
+    realpath(__DIR__ . '/../../' . $tsClientFilePath) ?: (__DIR__ . '/../../' . $tsClientFilePath)
+]));
+
+$clientClassName = null;
+$loadedFile = null;
+
+$preferredNames = [
+    "{$entityPascal}Client.php",
+    'ApiClient.php'
+];
+
+foreach ($preferredNames as $targetFileName) {
+    foreach ($searchDirs as $dir) {
+        $candidate = rtrim($dir, '/\\') . DIRECTORY_SEPARATOR . $targetFileName;
+        if (is_file($candidate)) {
+            require_once $candidate;
+            $expectedClass = basename($candidate, '.php');
+            if (class_exists($expectedClass)) {
+                $clientClassName = $expectedClass;
+                $loadedFile = realpath($candidate) ?: $candidate;
+                break 2;
+            }
+            if (class_exists('ApiClient')) {
+                $clientClassName = 'ApiClient';
+                $loadedFile = realpath($candidate) ?: $candidate;
+                break 2;
+            }
+        }
+    }
+}
+
+if (!$clientClassName) {
+    foreach ($searchDirs as $dir) {
+        if (!is_dir($dir)) {
+            continue;
+        }
+        $files = glob(rtrim($dir, '/\\') . DIRECTORY_SEPARATOR . '*Client.php') ?: [];
+        foreach ($files as $candidate) {
+            if (is_file($candidate)) {
+                require_once $candidate;
+                $possibleClass = basename($candidate, '.php');
+                if (class_exists($possibleClass)) {
+                    $clientClassName = $possibleClass;
+                    $loadedFile = realpath($candidate) ?: $candidate;
+                    break 2;
+                }
+            }
+        }
+    }
+}
+
+if (!$clientClassName) {
+    http_response_code(500);
+    echo json_encode([
+        'success' => false,
+        'message' => "No se encontró ninguna clase *Client para la tabla '{$tableName}'.",
+        'searchedDirs' => array_values($searchDirs)
+    ]);
+    exit();
+}
+
+$intermediaryToken    = (string)($payload['intermediaryToken'] ?? 'TU_TOKEN_INTERMEDIARIO_SECRETO');
+$endpointIntermediary = (string)($payload['intermediaryEndpoint'] ?? 'http://localhost/myflow/public/controllers/consumo.php');
+
+$apiClient = new $clientClassName($endpointIntermediary, $intermediaryToken, $primaryKey);
+
+$baseProjectDir = realpath(__DIR__ . "/../..") ?: (__DIR__ . "/../..");
+$outputDir = rtrim($baseProjectDir, '/\\');
+if ($tsClientFilePath !== '') {
+    $outputDir .= DIRECTORY_SEPARATOR . str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $tsClientFilePath);
+}
+
+$clientRequirePath = "../clients/{$clientClassName}.php";
 
 $methods = ['getAll', 'getById', 'create', 'update', 'delete'];
+$results = [];
 
 foreach ($methods as $targetMethod) {
-    $data = [];
-    $data['host'] = 'localhost';
-    $data['db'] = $db;
-    $data['pass'] = $pass;
-    $data['port'] = $port;
-    $data['action'] = 'generate_consumer';
-    $data['endpointUrl'] = $targetServiceEndpoint;
-    
-    // Token que el intermediario inyectará en el archivo PHP resultante
-    $data['targetServiceToken'] = $targetServiceTokenVal; 
-    
-    $data['targetMethod'] = $targetMethod; 
-    $data['tableName'] = $tableName;    
-    
     $defaultFileName = 'consume_' . $tableName . '_' . $targetMethod . '.php';
-    $data['outputPath'] = __DIR__ . "/../../$tsClientFilePath/" . $defaultFileName;
+    $outputPath = $outputDir . DIRECTORY_SEPARATOR . $defaultFileName;
 
-    echo "Generando consumidor para método: [{$targetMethod}]...\n";
-    $result = $apiClient->create($data);
-    var_dump($result);
-    echo "---------------------------------------------------\n";
+    $consumerRequest = [
+        'host' => $host,
+        'db' => $db,
+        'pass' => $pass,
+        'port' => $port,
+        'action' => 'generate_consumer',
+        'endpointUrl' => $targetServiceEndpoint,
+        'targetServiceToken' => $targetServiceTokenVal,
+        'targetMethod' => $targetMethod,
+        'tableName' => $tableName,
+        'outputPath' => $outputPath,
+        'clientClassName' => $clientClassName,
+        'clientFile' => $loadedFile,
+        'clientRequirePath' => $clientRequirePath
+    ];
+
+    $response = $apiClient->create($consumerRequest);
+    $results[] = [
+        'method' => $targetMethod,
+        'fileName' => $defaultFileName,
+        'outputPath' => $outputPath,
+        'response' => $response
+    ];
 }
+
+echo json_encode([
+    'success' => true,
+    'message' => "Consumidores procesados para la tabla '{$tableName}'.",
+    'clientUsed' => $clientClassName,
+    'clientFile' => $loadedFile,
+    'results' => $results
+]);
+exit();

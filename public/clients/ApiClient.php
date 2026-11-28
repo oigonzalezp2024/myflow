@@ -1,7 +1,7 @@
 <?php
 /**
  * Cliente PHP cURL autogenerado para consumir la API
- * Endpoint: http://localhost/myflow/empresa/public/api/ProveedoresApi.php
+ * Endpoint: http://localhost/myflow/project/public/api/UsuariosApi.php
  */
 
 class ApiClient {
@@ -9,7 +9,7 @@ class ApiClient {
     private $token;
     private $primaryKey;
 
-    public function __construct($baseUrl = 'http://localhost/myflow/empresa/public/api/ProveedoresApi.php', $token = 'token_e52d1fea2ec743cd8cb96334609cd199', $primaryKey = 'id_proveedor') {
+    public function __construct($baseUrl = 'http://localhost/myflow/project/public/api/UsuariosApi.php', $token = 'token_53e5436caacfa0ccd5d56e19e07d82f8', $primaryKey = 'id_usuario') {
         $this->baseUrl = $baseUrl;
         $this->token = $token;
         $this->primaryKey = $primaryKey;

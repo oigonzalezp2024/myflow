@@ -13,16 +13,11 @@ class GenerateCrudHandler {
         $password = $data['password'] ?? '';
         $dbName = $data['dbName'];
         $tableName = $data['tableName'];
-        
-        // 1. Obtener la ruta enviada desde el formulario o parámetro
-        $rawPath = trim($data['filePath'] ?? '', '/\\');
-        
-        // 2. Normalizar la ruta con separadores válidos
-        $targetApiDir = !empty($rawPath) ? rtrim(__DIR__.'/../../'.$rawPath, '/\\') : __DIR__ ;
 
-        // 3. Resolver la raíz del proyecto retrocediendo la estructura del endpoint (ej. /public/api/ -> sube 2 niveles)
-        // O tomar la carpeta padre si la ruta apunta directamente a /api/
-        $projectRootDir = dirname($targetApiDir, 2); 
+        $rawPath = trim($data['filePath'] ?? '', '/\\');
+        $targetApiDir = !empty($rawPath) ? rtrim(__DIR__ . '/../../' . $rawPath, '/\\') : __DIR__;
+
+        $projectRootDir = dirname($targetApiDir, 2);
         $srcBasePath = $projectRootDir . DIRECTORY_SEPARATOR . 'src' . DIRECTORY_SEPARATOR;
 
         try {
@@ -46,7 +41,7 @@ class GenerateCrudHandler {
 
             foreach ($columns as $col) {
                 $fieldName = $col['Field'];
-                
+
                 if ($col['Key'] === 'PRI') {
                     $primaryKey = $fieldName;
                 } else {
@@ -103,44 +98,46 @@ class GenerateCrudHandler {
             self::writeFile("{$srcBasePath}Application/UseCases/Manage{$pascalName}UseCase.php", $useCaseCode);
 
             // ==========================================
-            // 6. ORQUESTADOR DE PRESENTACIÓN (Único código retornado)
+            // 6. ORQUESTADOR DE PRESENTACIÓN
             // ==========================================
-            $defaultToken = "token_" . md5($tableName . time());
-
-            // === GUARDAR TOKEN EN SESIÓN DE PHP AL GENERAR EL ARCHIVO ===
             if (session_status() === PHP_SESSION_NONE) {
                 session_start();
             }
-            // Guardamos el token de esta tabla en la sesión
+
+            $sanitizedTable = preg_replace('/[^a-zA-Z0-9_]/', '_', $tableName);
+            $tokenConstantName = strtoupper($sanitizedTable) . '_API_TOKEN';
+            $sessionKey = preg_replace('/[^a-zA-Z0-9_]/', '_', "{$dbName}_{$tableName}");
+            $defaultToken = "token_" . md5($dbName . '_' . $tableName . '_' . uniqid('', true));
+
+            $_SESSION['api_tokens'][$sessionKey] = $defaultToken;
             $_SESSION['api_tokens'][$tableName] = $defaultToken;
 
             $controllerCode = "<?php\n";
-            $controllerCode .= "namespace Presentation\Controllers;\n\n";
-            
-            // Inclusión manual de dependencias mediante require_once
+            $controllerCode .= "namespace Presentation\\Controllers;\n\n";
+
             $controllerCode .= "require_once __DIR__ . '/../../src/Application/DTO/{$pascalName}RequestDTO.php';\n";
             $controllerCode .= "require_once __DIR__ . '/../../src/Application/UseCases/Manage{$pascalName}UseCase.php';\n";
             $controllerCode .= "require_once __DIR__ . '/../../src/Domain/Entities/{$pascalName}Entity.php';\n";
             $controllerCode .= "require_once __DIR__ . '/../../src/Domain/Repositories/{$pascalName}RepositoryInterface.php';\n";
             $controllerCode .= "require_once __DIR__ . '/../../src/Infrastructure/Persistence/MySQL{$pascalName}Repository.php';\n\n";
 
-            $controllerCode .= "use Domain\Entities\\{$pascalName}Entity;\n";
-            $controllerCode .= "use Domain\Repositories\\{$pascalName}RepositoryInterface;\n";
-            $controllerCode .= "use Infrastructure\Persistence\MySQL{$pascalName}Repository;\n";
-            $controllerCode .= "use Application\UseCases\Manage{$pascalName}UseCase;\n";
-            $controllerCode .= "use Application\DTO\\{$pascalName}RequestDTO;\n";
+            $controllerCode .= "use Domain\\Entities\\{$pascalName}Entity;\n";
+            $controllerCode .= "use Domain\\Repositories\\{$pascalName}RepositoryInterface;\n";
+            $controllerCode .= "use Infrastructure\\Persistence\\MySQL{$pascalName}Repository;\n";
+            $controllerCode .= "use Application\\UseCases\\Manage{$pascalName}UseCase;\n";
+            $controllerCode .= "use Application\\DTO\\{$pascalName}RequestDTO;\n";
             $controllerCode .= "use PDO;\n\n";
-            
+
             $controllerCode .= "header('Content-Type: application/json');\n";
             $controllerCode .= "header('Access-Control-Allow-Origin: *');\n";
             $controllerCode .= "header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');\n";
             $controllerCode .= "header('Access-Control-Allow-Headers: Content-Type, Authorization');\n\n";
             $controllerCode .= "if (\$_SERVER['REQUEST_METHOD'] === 'OPTIONS') { exit(0); }\n\n";
-            
-            $controllerCode .= "define('API_TOKEN', '{$defaultToken}');\n";
+
+            $controllerCode .= "define('{$tokenConstantName}', '{$defaultToken}');\n";
             $controllerCode .= "\$headers = apache_request_headers();\n";
             $controllerCode .= "\$authHeader = \$headers['Authorization'] ?? \$headers['authorization'] ?? '';\n";
-            $controllerCode .= "if (!preg_match('/Bearer\s(\S+)/', \$authHeader, \$matches) || \$matches[1] !== API_TOKEN) {\n";
+            $controllerCode .= "if (!preg_match('/Bearer\s(\S+)/', \$authHeader, \$matches) || \$matches[1] !== {$tokenConstantName}) {\n";
             $controllerCode .= "    http_response_code(401);\n";
             $controllerCode .= "    echo json_encode(['success' => false, 'error' => 'Acceso no autorizado.']);\n";
             $controllerCode .= "    exit();\n";
@@ -150,14 +147,14 @@ class GenerateCrudHandler {
             $controllerCode .= "    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,\n";
             $controllerCode .= "    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC\n";
             $controllerCode .= "]);\n\n";
-            
+
             $controllerCode .= "\$repository = new MySQL{$pascalName}Repository(\$pdo);\n";
             $controllerCode .= "\$useCase = new Manage{$pascalName}UseCase(\$repository);\n\n";
-            
+
             $controllerCode .= "\$method = \$_SERVER['REQUEST_METHOD'];\n";
             $controllerCode .= "\$input = json_decode(file_get_contents('php://input'), true) ?? [];\n";
             $controllerCode .= "\$id = \$_GET['{$primaryKey}'] ?? null;\n\n";
-            
+
             $controllerCode .= "switch (\$method) {\n";
             $controllerCode .= "    case 'GET':\n";
             $controllerCode .= "        if (\$id) {\n";
@@ -195,7 +192,6 @@ class GenerateCrudHandler {
                 'defaultFileName' => $defaultFileName,
                 'generatedCode' => $controllerCode
             ]);
-
         } catch (Exception $e) {
             http_response_code(500);
             echo json_encode([
