@@ -4,6 +4,7 @@ import { initApiGeneratorModule } from './api_generator_node.js';
 import { initSendDataModule } from './send_data_node.js';
 import { initClientGeneratorModule } from './client_generator_node.js';
 import { initDatabaseNodeModule } from './database_node.js';
+import { initCaseUsesModule } from './case_uses_node.js';
 
 document.addEventListener('DOMContentLoaded', () => {
     const workflowCanvas = document.getElementById('workflowCanvas');
@@ -12,24 +13,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const downloadWorkflowBtn = document.getElementById('downloadWorkflowBtn');
     const uploadWorkflowInput = document.getElementById('uploadWorkflowInput');
     const uploadWorkflowBtn = document.getElementById('uploadWorkflowBtn');
-
-    // --- Case Uses Modal Elements ---
-    const caseUsesModal = document.getElementById('caseUsesModal') || document.getElementById('caseUsesClientGeneratorModal');
-    const caseUsesModalNodeIdInput = document.getElementById('caseUsesModalNodeId') || document.getElementById('caseUsesClientModalNodeId');
-    const closeCaseUsesModalBtn = document.getElementById('closeCaseUsesModalBtn') || document.getElementById('caseUsesCloseClientModalBtn');
-    const saveCaseUsesBtn = document.getElementById('saveCaseUsesBtn') || document.getElementById('caseUsesSaveClientFileBtn');
-    const caseTitleInput = document.getElementById('caseTitle');
-    const caseDescriptionInput = document.getElementById('caseDescription');
-    const caseStatusSelect = document.getElementById('caseStatus');
-    const caseUsesEndpointInput = document.getElementById('caseUsesEndpoint') || document.getElementById('caseUsesClientEndpointUrl');
-    const targetServiceEndpoint = document.getElementById('targetServiceEndpoint');
-    const targetServiceTokenVal = document.getElementById('targetServiceTokenVal');
-    const targetServiceDB = document.getElementById('targetServiceDB');
-    const targetServicePASS = document.getElementById('targetServicePASS');
-    const targetServicePORT = document.getElementById('targetServicePORT');
-    const tServiceDBTable = document.getElementById('tServiceDBTable');
-    const tsTablePrimaryKey = document.getElementById('tsTablePrimaryKey');
-    const tsClientFilePath = document.getElementById('tsClientFilePath');
 
     let activeNode = null;
     let offsetX, offsetY;
@@ -109,6 +92,14 @@ document.addEventListener('DOMContentLoaded', () => {
         hideAllContextMenus
     });
 
+    // Inicializar el módulo de Case Uses separado
+    const caseUsesModule = initCaseUsesModule({
+        getNodesData: () => nodesData,
+        saveWorkflowToLocalStorage,
+        renderWorkflow,
+        hideAllContextMenus
+    });
+
     function generateUniqueId() {
         return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
             var r = Math.random() * 16 | 0, v = c == 'x' ? r : (r & 0x3 | 0x8);
@@ -174,7 +165,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 } else if (nodeConfig.type === 'database' || (nodeConfig.icon && nodeConfig.icon.includes('fas fa-database'))) {
                     databaseNodeModule.showModal(nodeConfig.id);
                 } else if (nodeConfig.type === 'case-uses' || (nodeConfig.icon && (nodeConfig.icon.includes('fa-project-diagram') || nodeConfig.icon.includes('fa-rss')))) {
-                    showCaseUsesModal(nodeConfig.id);
+                    caseUsesModule.showModal(nodeConfig.id);
                 } else if (nodeConfig.type === 'send-data' || (nodeConfig.icon && nodeConfig.icon.includes('fa-paper-plane'))) {
                     sendDataModule.showModal(nodeConfig.id);
                 } else if (nodeConfig.type === 'rag-server' || (nodeConfig.icon && nodeConfig.icon.includes('fa-brain'))) {
@@ -683,73 +674,10 @@ document.addEventListener('DOMContentLoaded', () => {
         databaseNodeModule.hideModal();
         apiGeneratorModule.hideModal();
         clientGeneratorModule.hideModal();
-        hideCaseUsesModal();
+        caseUsesModule.hideModal();
         sendDataModule.hideModal();
         ragModule.hideRagServerModal();
         masterReplicaModule.hideModal();
-    }
-
-    function showCaseUsesModal(nodeId) {
-        hideAllContextMenus();
-        const node = nodesData.find(n => n.id === nodeId);
-        if (!node || !caseUsesModal) return;
-        if (caseUsesModalNodeIdInput) caseUsesModalNodeIdInput.value = nodeId;
-        const config = node.caseUsesConfig || {};
-        if (caseTitleInput) caseTitleInput.value = config.title || node.title || '';
-        if (caseDescriptionInput) caseDescriptionInput.value = config.description || '';
-        if (caseStatusSelect) caseStatusSelect.value = config.status || 'pending';
-        if (caseUsesEndpointInput) caseUsesEndpointInput.value = config.endpointUrl || '';
-        caseUsesModal.classList.add('show');
-    }
-
-    function hideCaseUsesModal() {
-        if (caseUsesModal) caseUsesModal.classList.remove('show');
-    }
-
-    if (closeCaseUsesModalBtn) {
-        closeCaseUsesModalBtn.addEventListener('click', hideCaseUsesModal);
-    }
-
-    if (saveCaseUsesBtn) {
-        saveCaseUsesBtn.addEventListener('click', async () => {
-            const nodeId = caseUsesModalNodeIdInput ? caseUsesModalNodeIdInput.value : null;
-            const nodeIndex = nodesData.findIndex(n => n.id === nodeId);
-            const caseConfig = {
-                title: caseTitleInput ? caseTitleInput.value.trim() : 'Case Uses',
-                description: caseDescriptionInput ? caseDescriptionInput.value.trim() : '',
-                status: caseStatusSelect ? caseStatusSelect.value : 'pending',
-                endpointUrl: caseUsesEndpointInput ? caseUsesEndpointInput.value.trim() : 'http://localhost/myflow/public/controllers/generate_case_uses.php',
-                targetServiceEndpoint: targetServiceEndpoint.value.trim(),
-                targetServiceTokenVal: targetServiceTokenVal.value.trim(),
-                db: targetServiceDB.value.trim(),
-                pass: targetServicePASS.value.trim(),
-                port: targetServicePORT.value.trim(),
-                tableName: tServiceDBTable.value.trim(),
-                primaryKey: tsTablePrimaryKey.value.trim(),
-                tsClientFilePath: tsClientFilePath.value.trim()
-            };
-
-            if (caseConfig.endpointUrl) {
-                try {
-                    await fetch(caseConfig.endpointUrl, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(caseConfig)
-                    });
-                } catch (err) {
-                    console.info('Endpoint de backend no disponible aún.');
-                }
-            }
-
-            if (nodeIndex !== -1) {
-                nodesData[nodeIndex].caseUsesConfig = caseConfig;
-                nodesData[nodeIndex].title = caseConfig.title || 'case Uses';
-                renderWorkflow();
-                saveWorkflowToLocalStorage();
-                alert('Caso de uso guardado correctamente.');
-            }
-            hideCaseUsesModal();
-        });
     }
 
     document.addEventListener('click', (e) => {
