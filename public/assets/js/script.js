@@ -2,6 +2,7 @@ import { initRagNodeModule } from './rag_node.js';
 import { initMasterReplicaModule } from './master_replica_node.js';
 import { initApiGeneratorModule } from './api_generator_node.js';
 import { initSendDataModule } from './send_data_node.js';
+import { initClientGeneratorModule } from './client_generator_node.js';
 
 document.addEventListener('DOMContentLoaded', () => {
     const workflowCanvas = document.getElementById('workflowCanvas');
@@ -24,22 +25,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const dbPasswordInput = document.getElementById('dbPassword');
     const dbNameInput = document.getElementById('dbName');
     const dbTableNameInput = document.getElementById('dbTableName');
-
-    // --- Client Generator Modal Elements ---
-    const clientGeneratorModal = document.getElementById('clientGeneratorModal');
-    const clientModalNodeIdInput = document.getElementById('clientModalNodeId');
-    const closeClientModalBtn = document.getElementById('closeClientModalBtn');
-    const generateClientBtn = document.getElementById('generateClientBtn');
-    const copyClientCodeBtn = document.getElementById('copyClientCodeBtn');
-    const saveClientFileBtn = document.getElementById('saveClientFileBtn');
-    const clientEndpointUrlInput = document.getElementById('clientEndpointUrl');
-    const clientTokenInput = document.getElementById('clientToken');
-    const clientPrimaryKeyInput = document.getElementById('clientPrimaryKey');
-    const clientLanguageSelect = document.getElementById('clientLanguage');
-    const clientFilePathInput = document.getElementById('clientFilePath');
-    const clientFileNameInput = document.getElementById('clientFileName');
-    const generatedClientCodeArea = document.getElementById('generatedClientCode');
-    const clientResultContainer = document.getElementById('clientResultContainer');
 
     // --- Case Uses Modal Elements ---
     const caseUsesModal = document.getElementById('caseUsesModal') || document.getElementById('caseUsesClientGeneratorModal');
@@ -123,6 +108,13 @@ document.addEventListener('DOMContentLoaded', () => {
         hideAllContextMenus
     });
 
+    // Inicializar el módulo Generador de Cliente API separado
+    const clientGeneratorModule = initClientGeneratorModule({
+        getNodesData: () => nodesData,
+        saveWorkflowToLocalStorage,
+        hideAllContextMenus
+    });
+
     function generateUniqueId() {
         return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
             var r = Math.random() * 16 | 0, v = c == 'x' ? r : (r & 0x3 | 0x8);
@@ -184,7 +176,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (nodeConfig.type === 'crud-api' || (nodeConfig.icon && nodeConfig.icon.includes('fa-laptop-code'))) {
                     apiGeneratorModule.showModal(nodeConfig.id);
                 } else if (nodeConfig.type === 'crud-client' || (nodeConfig.icon && nodeConfig.icon.includes('fa-plug'))) {
-                    showClientGeneratorModal(nodeConfig.id);
+                    clientGeneratorModule.showModal(nodeConfig.id);
                 } else if (nodeConfig.type === 'database' || (nodeConfig.icon && nodeConfig.icon.includes('fas fa-database'))) {
                     showDatabaseConfigModal(nodeConfig.id);
                 } else if (nodeConfig.type === 'case-uses' || (nodeConfig.icon && (nodeConfig.icon.includes('fa-project-diagram') || nodeConfig.icon.includes('fa-rss')))) {
@@ -696,7 +688,7 @@ document.addEventListener('DOMContentLoaded', () => {
         hideIconSelectionMenu();
         hideDatabaseConfigModal();
         apiGeneratorModule.hideModal();
-        hideClientGeneratorModal();
+        clientGeneratorModule.hideModal();
         hideCaseUsesModal();
         sendDataModule.hideModal();
         ragModule.hideRagServerModal();
@@ -784,108 +776,6 @@ document.addEventListener('DOMContentLoaded', () => {
         } finally {
             hideDatabaseConfigModal();
         }
-    }
-
-    function showClientGeneratorModal(nodeId) {
-        hideAllContextMenus();
-        const node = nodesData.find(n => n.id === nodeId);
-        if (!node || !clientGeneratorModal) return;
-        clientModalNodeIdInput.value = nodeId;
-        const config = node.clientConfig || {};
-        if (clientEndpointUrlInput) clientEndpointUrlInput.value = config.endpointUrl || 'http://localhost/api/UsuariosApi.php';
-        if (clientTokenInput) clientTokenInput.value = config.token || '';
-        if (clientPrimaryKeyInput) clientPrimaryKeyInput.value = config.primaryKey || 'id';
-        if (clientLanguageSelect) clientLanguageSelect.value = config.language || 'js';
-        if (clientResultContainer) clientResultContainer.style.display = node.generatedClientCode ? 'block' : 'none';
-        if (generatedClientCodeArea) generatedClientCodeArea.value = node.generatedClientCode || '';
-        clientGeneratorModal.classList.add('show');
-    }
-
-    function hideClientGeneratorModal() {
-        if (clientGeneratorModal) clientGeneratorModal.classList.remove('show');
-    }
-
-    if (closeClientModalBtn) closeClientModalBtn.addEventListener('click', hideClientGeneratorModal);
-
-    if (generateClientBtn) {
-        generateClientBtn.addEventListener('click', async () => {
-            const nodeId = clientModalNodeIdInput.value;
-            const payload = {
-                action: 'generate_client',
-                endpointUrl: clientEndpointUrlInput.value.trim(),
-                token: clientTokenInput.value.trim(),
-                primaryKey: clientPrimaryKeyInput.value.trim(),
-                clientLanguage: clientLanguageSelect.value
-            };
-
-            try {
-                const response = await fetch('./controllers/generate_crud_api.php', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
-                const result = await response.json();
-                if (response.ok && result.success) {
-                    if (generatedClientCodeArea) generatedClientCodeArea.value = result.generatedCode;
-                    if (clientResultContainer) clientResultContainer.style.display = 'block';
-                    if (clientFilePathInput && !clientFilePathInput.value) clientFilePathInput.value = 'clients';
-                    if (clientFileNameInput && result.defaultFileName) clientFileNameInput.value = result.defaultFileName;
-
-                    const nodeIndex = nodesData.findIndex(n => n.id === nodeId);
-                    if (nodeIndex !== -1) {
-                        nodesData[nodeIndex].clientConfig = payload;
-                        nodesData[nodeIndex].generatedClientCode = result.generatedCode;
-                        saveWorkflowToLocalStorage();
-                    }
-                } else {
-                    alert(`Error: ${result.message}`);
-                }
-            } catch (err) {
-                console.error('Error al generar cliente API:', err);
-                alert('Error de conexión con el backend.');
-            }
-        });
-    }
-
-    if (copyClientCodeBtn) {
-        copyClientCodeBtn.addEventListener('click', () => {
-            if (generatedClientCodeArea) {
-                generatedClientCodeArea.select();
-                navigator.clipboard.writeText(generatedClientCodeArea.value);
-                alert('Código de cliente copiado al portapapeles.');
-            }
-        });
-    }
-
-    if (saveClientFileBtn) {
-        saveClientFileBtn.addEventListener('click', async () => {
-            const code = generatedClientCodeArea ? generatedClientCodeArea.value : '';
-            const filePath = clientFilePathInput ? clientFilePathInput.value.trim() : '';
-            const fileName = clientFileNameInput ? clientFileNameInput.value.trim() : '';
-
-            if (!code || !fileName) {
-                alert('Faltan el código o el nombre del archivo.');
-                return;
-            }
-
-            const payload = { action: 'save', code: code, filePath: filePath, fileName: fileName };
-            try {
-                const response = await fetch('./controllers/generate_crud_api.php', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
-                const result = await response.json();
-                if (response.ok && result.success) {
-                    alert(`¡Éxito! ${result.message}`);
-                } else {
-                    alert(`Error al guardar: ${result.message}`);
-                }
-            } catch (err) {
-                console.error('Error al guardar archivo en disco:', err);
-                alert('Error de red al intentar guardar.');
-            }
-        });
     }
 
     function showCaseUsesModal(nodeId) {
