@@ -3,6 +3,7 @@ import { initMasterReplicaModule } from './master_replica_node.js';
 import { initApiGeneratorModule } from './api_generator_node.js';
 import { initSendDataModule } from './send_data_node.js';
 import { initClientGeneratorModule } from './client_generator_node.js';
+import { initDatabaseNodeModule } from './database_node.js';
 
 document.addEventListener('DOMContentLoaded', () => {
     const workflowCanvas = document.getElementById('workflowCanvas');
@@ -11,20 +12,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const downloadWorkflowBtn = document.getElementById('downloadWorkflowBtn');
     const uploadWorkflowInput = document.getElementById('uploadWorkflowInput');
     const uploadWorkflowBtn = document.getElementById('uploadWorkflowBtn');
-
-    // --- Database Config Modal Elements ---
-    const databaseConfigModal = document.getElementById('databaseConfigModal');
-    const modalNodeIdInput = document.getElementById('modalNodeId');
-    const closeDbModalBtn = databaseConfigModal ? databaseConfigModal.querySelector('.close-modal-btn') : null;
-    const saveDbConfigBtn = document.getElementById('saveDbConfigBtn');
-    const addFieldBtn = document.getElementById('addFieldBtn');
-    const dbFieldsContainer = document.getElementById('dbFieldsContainer');
-    const dbHostInput = document.getElementById('dbHost');
-    const dbPortInput = document.getElementById('dbPort');
-    const dbUsernameInput = document.getElementById('dbUsername');
-    const dbPasswordInput = document.getElementById('dbPassword');
-    const dbNameInput = document.getElementById('dbName');
-    const dbTableNameInput = document.getElementById('dbTableName');
 
     // --- Case Uses Modal Elements ---
     const caseUsesModal = document.getElementById('caseUsesModal') || document.getElementById('caseUsesClientGeneratorModal');
@@ -115,6 +102,13 @@ document.addEventListener('DOMContentLoaded', () => {
         hideAllContextMenus
     });
 
+    // Inicializar el módulo de Configuración de Base de Datos separado
+    const databaseNodeModule = initDatabaseNodeModule({
+        getNodesData: () => nodesData,
+        saveWorkflowToLocalStorage,
+        hideAllContextMenus
+    });
+
     function generateUniqueId() {
         return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
             var r = Math.random() * 16 | 0, v = c == 'x' ? r : (r & 0x3 | 0x8);
@@ -178,7 +172,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 } else if (nodeConfig.type === 'crud-client' || (nodeConfig.icon && nodeConfig.icon.includes('fa-plug'))) {
                     clientGeneratorModule.showModal(nodeConfig.id);
                 } else if (nodeConfig.type === 'database' || (nodeConfig.icon && nodeConfig.icon.includes('fas fa-database'))) {
-                    showDatabaseConfigModal(nodeConfig.id);
+                    databaseNodeModule.showModal(nodeConfig.id);
                 } else if (nodeConfig.type === 'case-uses' || (nodeConfig.icon && (nodeConfig.icon.includes('fa-project-diagram') || nodeConfig.icon.includes('fa-rss')))) {
                     showCaseUsesModal(nodeConfig.id);
                 } else if (nodeConfig.type === 'send-data' || (nodeConfig.icon && nodeConfig.icon.includes('fa-paper-plane'))) {
@@ -686,96 +680,13 @@ document.addEventListener('DOMContentLoaded', () => {
     function hideAllContextMenus() {
         hideConnectionContextMenu();
         hideIconSelectionMenu();
-        hideDatabaseConfigModal();
+        databaseNodeModule.hideModal();
         apiGeneratorModule.hideModal();
         clientGeneratorModule.hideModal();
         hideCaseUsesModal();
         sendDataModule.hideModal();
         ragModule.hideRagServerModal();
         masterReplicaModule.hideModal();
-    }
-
-    function showDatabaseConfigModal(nodeId) {
-        hideAllContextMenus();
-        const node = nodesData.find(n => n.id === nodeId);
-        if (!node || !databaseConfigModal) return;
-        modalNodeIdInput.value = nodeId;
-        const dbConfig = node.dbConfig || {};
-        dbHostInput.value = dbConfig.host || '';
-        dbPortInput.value = dbConfig.port || '';
-        dbUsernameInput.value = dbConfig.username || '';
-        dbPasswordInput.value = dbConfig.password || '';
-        dbNameInput.value = dbConfig.dbName || '';
-        dbTableNameInput.value = dbConfig.tableName || '';
-        dbFieldsContainer.innerHTML = '';
-        (dbConfig.fields || []).forEach(field => {
-            addDynamicField(field.key, field.value);
-        });
-        if ((dbConfig.fields || []).length === 0) {
-            addDynamicField('', '');
-        }
-        databaseConfigModal.classList.add('show');
-    }
-
-    function hideDatabaseConfigModal() {
-        if (databaseConfigModal) databaseConfigModal.classList.remove('show');
-    }
-
-    function addDynamicField(key = '', value = '') {
-        if (!dbFieldsContainer) return;
-        const row = document.createElement('div');
-        row.classList.add('dynamic-field-row');
-        row.innerHTML = `
-            <input type="text" class="field-key" placeholder="Nombre del Campo" value="${key}">
-            <input type="text" class="field-value" placeholder="Valor del Campo" value="${value}">
-            <button class="remove-field-btn"><i class="fas fa-trash-alt"></i></button>
-        `;
-        dbFieldsContainer.appendChild(row);
-        row.querySelector('.remove-field-btn').addEventListener('click', () => row.remove());
-    }
-
-    async function saveDatabaseConfig() {
-        const nodeId = modalNodeIdInput.value;
-        const nodeIndex = nodesData.findIndex(n => n.id === nodeId);
-        if (nodeIndex === -1) return;
-
-        const fields = [];
-        dbFieldsContainer.querySelectorAll('.dynamic-field-row').forEach(row => {
-            const key = row.querySelector('.field-key').value.trim();
-            const value = row.querySelector('.field-value').value.trim();
-            if (key && value) fields.push({ key, value });
-        });
-
-        const dbConfigToSave = {
-            host: dbHostInput.value.trim(),
-            port: dbPortInput.value.trim(),
-            username: dbUsernameInput.value.trim(),
-            password: dbPasswordInput.value.trim(),
-            dbName: dbNameInput.value.trim(),
-            tableName: dbTableNameInput.value.trim(),
-            fields: fields
-        };
-
-        try {
-            const response = await fetch('./controllers/create_db_table.php', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(dbConfigToSave)
-            });
-            const result = await response.json();
-            if (response.ok) {
-                alert(`Configuración guardada: ${result.message}`);
-                nodesData[nodeIndex].dbConfig = dbConfigToSave;
-                saveWorkflowToLocalStorage();
-            } else {
-                alert(`Error del backend: ${result.message || 'Error desconocido'}`);
-            }
-        } catch (error) {
-            console.error('Error al comunicarse con el servidor:', error);
-            alert('Error de conexión con el servidor backend.');
-        } finally {
-            hideDatabaseConfigModal();
-        }
     }
 
     function showCaseUsesModal(nodeId) {
@@ -905,10 +816,6 @@ document.addEventListener('DOMContentLoaded', () => {
     downloadWorkflowBtn.addEventListener('click', downloadWorkflowAsJson);
     uploadWorkflowBtn.addEventListener('click', () => uploadWorkflowInput.click());
     uploadWorkflowInput.addEventListener('change', uploadWorkflowFromJsonFile);
-
-    if (closeDbModalBtn) closeDbModalBtn.addEventListener('click', hideDatabaseConfigModal);
-    if (saveDbConfigBtn) saveDbConfigBtn.addEventListener('click', saveDatabaseConfig);
-    if (addFieldBtn) addFieldBtn.addEventListener('click', () => addDynamicField('', ''));
 
     const storedData = localStorage.getItem(LOCAL_STORAGE_KEY);
     if (storedData) {
