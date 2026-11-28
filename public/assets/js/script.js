@@ -1,5 +1,6 @@
 import { initRagNodeModule } from './rag_node.js';
 import { initMasterReplicaModule } from './master_replica_node.js';
+import { initApiGeneratorModule } from './api_generator_node.js';
 
 document.addEventListener('DOMContentLoaded', () => {
     const workflowCanvas = document.getElementById('workflowCanvas');
@@ -22,24 +23,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const dbPasswordInput = document.getElementById('dbPassword');
     const dbNameInput = document.getElementById('dbName');
     const dbTableNameInput = document.getElementById('dbTableName');
-
-    // --- API Generator Modal Elements ---
-    const apiGeneratorModal = document.getElementById('apiGeneratorModal');
-    const apiModalNodeIdInput = document.getElementById('apiModalNodeId');
-    const closeApiModalBtn = document.getElementById('closeApiModalBtn');
-    const generateCrudBtn = document.getElementById('generateCrudBtn');
-    const copyPhpCodeBtn = document.getElementById('copyPhpCodeBtn');
-    const saveFileToDiskBtn = document.getElementById('saveFileToDiskBtn');
-    const apiHostInput = document.getElementById('apiHost');
-    const apiPortInput = document.getElementById('apiPort');
-    const apiUsernameInput = document.getElementById('apiUsername');
-    const apiPasswordInput = document.getElementById('apiPassword');
-    const apiDbNameInput = document.getElementById('apiDbName');
-    const apiTableNameInput = document.getElementById('apiTableName');
-    const apiFilePathInput = document.getElementById('apiFilePath');
-    const apiFileNameInput = document.getElementById('apiFileName');
-    const generatedPhpCodeArea = document.getElementById('generatedPhpCode');
-    const apiResultContainer = document.getElementById('apiResultContainer');
 
     // --- Client Generator Modal Elements ---
     const clientGeneratorModal = document.getElementById('clientGeneratorModal');
@@ -110,12 +93,12 @@ document.addEventListener('DOMContentLoaded', () => {
     document.body.appendChild(iconSelectionMenu);
 
     const availableIcons = [
-        'fas fa-cogs', 'fas fa-comment-dots', 'fas fa-code', 'fas fa-globe', 
-        'fas fa-pencil-alt', 'fas fa-file-invoice', 'fas fa-database', 'fas fa-cloud', 
-        'fas fa-robot', 'fas fa-envelope', 'fas fa-bell', 'fas fa-terminal', 
-        'fas fa-hdd', 'fas fa-sitemap', 'fas fa-chart-bar', 'fas fa-server', 
-        'fas fa-users', 'fas fa-credit-card', 'fas fa-laptop-code', 'fas fa-plug', 
-        'fas fa-wifi', 'fas fa-shield-alt', 'fas fa-truck', 'fas fa-shopping-cart', 
+        'fas fa-cogs', 'fas fa-comment-dots', 'fas fa-code', 'fas fa-globe',
+        'fas fa-pencil-alt', 'fas fa-file-invoice', 'fas fa-database', 'fas fa-cloud',
+        'fas fa-robot', 'fas fa-envelope', 'fas fa-bell', 'fas fa-terminal',
+        'fas fa-hdd', 'fas fa-sitemap', 'fas fa-chart-bar', 'fas fa-server',
+        'fas fa-users', 'fas fa-credit-card', 'fas fa-laptop-code', 'fas fa-plug',
+        'fas fa-wifi', 'fas fa-shield-alt', 'fas fa-truck', 'fas fa-shopping-cart',
         'fas fa-solid fa-rss', 'fas fa-project-diagram', 'fas fa-paper-plane', 'fas fa-brain'
     ];
 
@@ -134,6 +117,14 @@ document.addEventListener('DOMContentLoaded', () => {
         renderWorkflow,
         hideAllContextMenus,
         addConnection
+    });
+
+    // Inicializar el módulo Generador de API CRUD separado
+    const apiGeneratorModule = initApiGeneratorModule({
+        getNodesData: () => nodesData,
+        saveWorkflowToLocalStorage,
+        renderWorkflow,
+        hideAllContextMenus
     });
 
     function generateUniqueId() {
@@ -195,7 +186,7 @@ document.addEventListener('DOMContentLoaded', () => {
         nodeDiv.addEventListener('dblclick', (e) => {
             if (!e.target.classList.contains('node-port') && !e.target.closest('.node-icon')) {
                 if (nodeConfig.type === 'crud-api' || (nodeConfig.icon && nodeConfig.icon.includes('fa-laptop-code'))) {
-                    showApiGeneratorModal(nodeConfig.id);
+                    apiGeneratorModule.showModal(nodeConfig.id);
                 } else if (nodeConfig.type === 'crud-client' || (nodeConfig.icon && nodeConfig.icon.includes('fa-plug'))) {
                     showClientGeneratorModal(nodeConfig.id);
                 } else if (nodeConfig.type === 'database' || (nodeConfig.icon && nodeConfig.icon.includes('fas fa-database'))) {
@@ -206,7 +197,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     showSendDataModal(nodeConfig.id);
                 } else if (nodeConfig.type === 'rag-server' || (nodeConfig.icon && nodeConfig.icon.includes('fa-brain'))) {
                     ragModule.showRagServerModal(nodeConfig.id);
-                } else if (nodeConfig.type === 'mysql-master' || nodeConfig.type === 'mysql-replica' || nodeConfig.icon && (nodeConfig.icon.includes('fa-hdd') || nodeConfig.icon.includes('fa-server'))) {
+                } else if (nodeConfig.type === 'mysql-master' || nodeConfig.type === 'mysql-replica' || (nodeConfig.icon && (nodeConfig.icon.includes('fa-hdd') || nodeConfig.icon.includes('fa-server')))) {
                     masterReplicaModule.showModal(nodeConfig.id);
                 }
             }
@@ -332,7 +323,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     iconElement.classList.add(...newIconClass.split(' '));
                     const nodeIconContainer = nodeElement.querySelector('.node-icon');
                     nodeIconContainer.classList.remove('type-chat-message', 'type-code', 'type-api', 'type-edit-fields', 'type-disk', 'type-database', 'type-generic');
-                    
+
                     let newIconColorClass = '';
                     if (nodesData[nodeIndex].type === 'start') newIconColorClass = 'type-chat-message';
                     else if (nodesData[nodeIndex].type === 'code') newIconColorClass = 'type-code';
@@ -341,7 +332,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     else if (nodesData[nodeIndex].type === 'disk') newIconColorClass = 'type-disk';
                     else if (nodesData[nodeIndex].type === 'database') newIconColorClass = 'type-database';
                     else newIconColorClass = 'type-generic';
-                    
+
                     nodeIconContainer.classList.add(newIconColorClass);
                 }
             }
@@ -461,10 +452,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function addDragListeners(nodeElement) {
         nodeElement.addEventListener('mousedown', (e) => {
-            if (e.target.classList.contains('node-port') || 
-                e.target.classList.contains('delete-node-btn') || 
-                e.target.closest('.delete-node-btn') || 
-                e.target.closest('.node-icon') || 
+            if (e.target.classList.contains('node-port') ||
+                e.target.classList.contains('delete-node-btn') ||
+                e.target.closest('.delete-node-btn') ||
+                e.target.closest('.node-icon') ||
                 (e.target.classList.contains('node-title') && e.target.getAttribute('contenteditable') === 'true')) {
                 return;
             }
@@ -708,7 +699,7 @@ document.addEventListener('DOMContentLoaded', () => {
         hideConnectionContextMenu();
         hideIconSelectionMenu();
         hideDatabaseConfigModal();
-        hideApiGeneratorModal();
+        apiGeneratorModule.hideModal();
         hideClientGeneratorModal();
         hideCaseUsesModal();
         hideSendDataModal();
@@ -797,117 +788,6 @@ document.addEventListener('DOMContentLoaded', () => {
         } finally {
             hideDatabaseConfigModal();
         }
-    }
-
-    function showApiGeneratorModal(nodeId) {
-        hideAllContextMenus();
-        const node = nodesData.find(n => n.id === nodeId);
-        if (!node || !apiGeneratorModal) return;
-        apiModalNodeIdInput.value = nodeId;
-        const config = node.apiConfig || {};
-        if (apiHostInput) apiHostInput.value = config.host || 'localhost';
-        if (apiPortInput) apiPortInput.value = config.port || '3306';
-        if (apiUsernameInput) apiUsernameInput.value = config.username || 'root';
-        if (apiPasswordInput) apiPasswordInput.value = config.password || '';
-        if (apiDbNameInput) apiDbNameInput.value = config.dbName || '';
-        if (apiTableNameInput) apiTableNameInput.value = config.tableName || '';
-        if (apiResultContainer) apiResultContainer.style.display = node.generatedCode ? 'block' : 'none';
-        if (generatedPhpCodeArea) generatedPhpCodeArea.value = node.generatedCode || '';
-        apiGeneratorModal.classList.add('show');
-    }
-
-    function hideApiGeneratorModal() {
-        if (apiGeneratorModal) apiGeneratorModal.classList.remove('show');
-    }
-
-    if (closeApiModalBtn) closeApiModalBtn.addEventListener('click', hideApiGeneratorModal);
-
-    if (generateCrudBtn) {
-        generateCrudBtn.addEventListener('click', async () => {
-            const nodeId = apiModalNodeIdInput.value;
-            const payload = {
-                action: 'generate',
-                host: apiHostInput.value.trim(),
-                port: apiPortInput.value.trim(),
-                username: apiUsernameInput.value.trim(),
-                password: apiPasswordInput.value,
-                dbName: apiDbNameInput.value.trim(),
-                tableName: apiTableNameInput.value.trim(),
-                filePath: apiFilePathInput.value.trim()
-            };
-
-            try {
-                const response = await fetch('./controllers/generate_crud_api.php', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
-                const result = await response.json();
-                if (response.ok && result.success) {
-                    if (generatedPhpCodeArea) generatedPhpCodeArea.value = result.generatedCode;
-                    if (apiResultContainer) apiResultContainer.style.display = 'block';
-                    if (apiFilePathInput && !apiFilePathInput.value) apiFilePathInput.value = 'api';
-                    if (apiFileNameInput && result.defaultFileName) apiFileNameInput.value = result.defaultFileName;
-
-                    const nodeIndex = nodesData.findIndex(n => n.id === nodeId);
-                    if (nodeIndex !== -1) {
-                        nodesData[nodeIndex].apiConfig = payload;
-                        nodesData[nodeIndex].generatedCode = result.generatedCode;
-                        saveWorkflowToLocalStorage();
-                    }
-                } else {
-                    alert(`Error: ${result.message}`);
-                }
-            } catch (err) {
-                console.error('Error al generar la API CRUD:', err);
-                alert('Error al conectar con el servidor backend generate_crud_api.php.');
-            }
-        });
-    }
-
-    if (copyPhpCodeBtn) {
-        copyPhpCodeBtn.addEventListener('click', () => {
-            if (generatedPhpCodeArea) {
-                generatedPhpCodeArea.select();
-                navigator.clipboard.writeText(generatedPhpCodeArea.value);
-                alert('Código PHP copiado al portapapeles.');
-            }
-        });
-    }
-
-    if (saveFileToDiskBtn) {
-        saveFileToDiskBtn.addEventListener('click', async () => {
-            const code = generatedPhpCodeArea ? generatedPhpCodeArea.value : '';
-            const filePath = apiFilePathInput ? apiFilePathInput.value.trim() : '';
-            const fileName = apiFileNameInput ? apiFileNameInput.value.trim() : '';
-
-            if (!code) {
-                alert('Primero debes generar el código antes de guardarlo.');
-                return;
-            }
-            if (!fileName) {
-                alert('Por favor especifica un nombre para el archivo PHP.');
-                return;
-            }
-
-            const payload = { action: 'save', code: code, filePath: filePath, fileName: fileName };
-            try {
-                const response = await fetch('./controllers/generate_crud_api.php', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
-                const result = await response.json();
-                if (response.ok && result.success) {
-                    alert(`¡Éxito! ${result.message}`);
-                } else {
-                    alert(`Error al guardar: ${result.message}`);
-                }
-            } catch (err) {
-                console.error('Error al guardar archivo:', err);
-                alert('Error de conexión al intentar crear el archivo.');
-            }
-        });
     }
 
     function showClientGeneratorModal(nodeId) {
@@ -1256,9 +1136,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     document.addEventListener('click', (e) => {
-        if (!e.target.closest('.context-menu') && 
-            !e.target.closest('.icon-selection-menu') && 
-            !e.target.closest('.modal-content') && 
+        if (!e.target.closest('.context-menu') &&
+            !e.target.closest('.icon-selection-menu') &&
+            !e.target.closest('.modal-content') &&
             !e.target.closest('.floating-show-chat-btn')) {
             hideAllContextMenus();
         }
@@ -1311,8 +1191,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Organiza el desarrollo de nodos, antes se generaban al azar.
     addNodeBtn.addEventListener('click', () => {
-        const randomX = workflowCanvas.offsetWidth -300; // Math.floor(Math.random() * (workflowCanvas.offsetWidth - 200));
-        const randomY = 100; // Math.floor(Math.random() * (workflowCanvas.offsetHeight - 300));
+        const randomX = workflowCanvas.offsetWidth - 300;
+        const randomY = 100;
         addNode('rag-server', 'RAG Server', 'Weaviate Docker', randomX, randomY, 'fas fa-brain');
     });
 
