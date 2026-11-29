@@ -177,17 +177,17 @@ export function initFlowExecutorModule({
 
     function extractSharedContextFromNode(node, ctx) {
         if (node.mrConfig) {
+            if (node.mrConfig.host) ctx.host = node.mrConfig.host;
             if (node.mrConfig.port) ctx.port = node.mrConfig.port;
+            if (node.mrConfig.username) ctx.username = node.mrConfig.username;
             if (node.mrConfig.dbName) ctx.dbName = node.mrConfig.dbName;
-            if (node.mrConfig.rootPassword) ctx.password = node.mrConfig.rootPassword;
-            ctx.host = 'localhost';
-            ctx.username = 'root';
+            if (node.mrConfig.rootPassword !== undefined) ctx.password = node.mrConfig.rootPassword;
         }
         if (node.dbConfig) {
             if (node.dbConfig.host) ctx.host = node.dbConfig.host;
             if (node.dbConfig.port) ctx.port = node.dbConfig.port;
             if (node.dbConfig.username) ctx.username = node.dbConfig.username;
-            if (node.dbConfig.password) ctx.password = node.dbConfig.password;
+            if (node.dbConfig.password !== undefined) ctx.password = node.dbConfig.password;
             if (node.dbConfig.dbName) ctx.dbName = node.dbConfig.dbName;
             if (node.dbConfig.tableName) ctx.tableName = node.dbConfig.tableName;
         }
@@ -213,6 +213,10 @@ export function initFlowExecutorModule({
             ctx.clientFileReady = Boolean(node.clientConfig.fileName && node.generatedClientCode);
         }
         if (node.sendDataConfig) {
+            if (node.sendDataConfig.host) ctx.host = node.sendDataConfig.host;
+            if (node.sendDataConfig.port) ctx.port = node.sendDataConfig.port;
+            if (node.sendDataConfig.username) ctx.username = node.sendDataConfig.username;
+            if (node.sendDataConfig.password !== undefined) ctx.password = node.sendDataConfig.password;
             if (node.sendDataConfig.endpointUrl) ctx.endpointUrl = node.sendDataConfig.endpointUrl;
             if (node.sendDataConfig.dbName) ctx.dbName = node.sendDataConfig.dbName;
             if (node.sendDataConfig.tableName) ctx.tableName = node.sendDataConfig.tableName;
@@ -232,7 +236,7 @@ export function initFlowExecutorModule({
         const updatedFields = [];
 
         const applyIfEmpty = (obj, prop, ctxKey) => {
-            if (ctx[ctxKey] && (!obj[prop] || obj[prop] === '')) {
+            if (ctx[ctxKey] !== undefined && ctx[ctxKey] !== '' && (!obj[prop] || obj[prop] === '')) {
                 obj[prop] = ctx[ctxKey];
                 updatedFields.push(`${prop}=${ctx[ctxKey]}`);
             }
@@ -284,6 +288,13 @@ export function initFlowExecutorModule({
 
         if (node.type === 'send-data') {
             node.sendDataConfig = node.sendDataConfig || {};
+            applyIfEmpty(node.sendDataConfig, 'host', 'host');
+            applyIfEmpty(node.sendDataConfig, 'port', 'port');
+            applyIfEmpty(node.sendDataConfig, 'username', 'username');
+            if (ctx.password !== undefined && (node.sendDataConfig.password === undefined || node.sendDataConfig.password === '')) {
+                node.sendDataConfig.password = ctx.password;
+                updatedFields.push(`password=${ctx.password ? '********' : '(vacío)'}`);
+            }
             applyIfEmpty(node.sendDataConfig, 'endpointUrl', 'endpointUrl');
             applyIfEmpty(node.sendDataConfig, 'dbName', 'dbName');
             applyIfEmpty(node.sendDataConfig, 'tableName', 'tableName');
@@ -341,10 +352,10 @@ export function initFlowExecutorModule({
             }
             const genData = await postOrchestrator(endpoint, {
                 action: 'generate',
-                host: cfg.host || 'localhost',
-                port: cfg.port || '3306',
-                username: cfg.username || 'root',
-                password: cfg.password || '',
+                host: cfg.host ?? '',
+                port: cfg.port ?? '',
+                username: cfg.username ?? '',
+                password: cfg.password ?? '',
                 dbName: cfg.dbName,
                 tableName: cfg.tableName,
                 filePath: filePathToSave
@@ -532,9 +543,9 @@ export function initFlowExecutorModule({
         if (logContainer) logContainer.textContent = 'Iniciando recorrido de izquierda a derecha...';
 
         const sharedContext = {
-            host: 'localhost',
-            port: '3306',
-            username: 'root',
+            host: '',
+            port: '',
+            username: '',
             password: '',
             apiReady: false,
             clientCodeReady: false,

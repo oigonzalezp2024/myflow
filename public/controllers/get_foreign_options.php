@@ -13,10 +13,10 @@ $input = file_get_contents('php://input');
 $data = json_decode($input, true);
 
 $host = $data['host'] ?? 'localhost';
-$port = $data['port'] ?? '3306';
+$port = $data['port'] ?? '3307';
 $username = $data['username'] ?? 'root';
 $password = $data['password'] ?? '';
-$dbName = $data['dbName'] ?? '';
+$dbName = $data['dbName'] ?? 'testdb';
 $targetField = $data['field'] ?? ''; // Ej: cotizacion_id o id_proveedor
 
 if (empty($dbName) || empty($targetField)) {
