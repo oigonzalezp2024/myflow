@@ -2,8 +2,8 @@
 class SaveFileHandler {
     public static function execute(array $data): void {
         $code = $data['code'] ?? '';
-        $path = trim($data['filePath'] ?? '', '/\\');
-        $fileName = trim($data['fileName'] ?? '');
+        $path = trim((string)($data['filePath'] ?? ''), '/\\');
+        $fileName = basename(trim((string)($data['fileName'] ?? '')));
 
         if (empty($code) || empty($fileName)) {
             http_response_code(400);
@@ -15,9 +15,10 @@ class SaveFileHandler {
             $fileName .= '.php';
         }
 
-        $dirPath = __DIR__ . "/../../"; // Ajusta el nivel de directorio según tu estructura
+        $baseDir = realpath(__DIR__ . "/../../") ?: (__DIR__ . "/../../");
+        $dirPath = rtrim($baseDir, '/\\');
         if (!empty($path)) {
-            $dirPath .= DIRECTORY_SEPARATOR . $path;
+            $dirPath .= DIRECTORY_SEPARATOR . str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $path);
         }
 
         if (!is_dir($dirPath)) {
@@ -34,7 +35,7 @@ class SaveFileHandler {
             echo json_encode([
                 'success' => true,
                 'message' => "Archivo creado exitosamente en: {$fullFilePath}",
-                'relativePath' => (!empty($path) ? $path . '/' : '') . $fileName
+                'relativePath' => (!empty($path) ? trim(str_replace('\\', '/', $path), '/') . '/' : '') . $fileName
             ]);
         } else {
             http_response_code(500);
